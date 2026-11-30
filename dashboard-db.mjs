@@ -24,7 +24,8 @@ for(const [svc,platform] of [['dv','닥터빌'],['pv','팜빌']]){
 }
 summary.sections[2].platform_details=details;summary.sections[2].platform_notes=Object.fromEntries(notes);summary.sections[2].note='Dashboard_DV DB 저장본 · '+notes.map(([p,n])=>p+': '+n).join('\n');summary.fetched_at=new Date().toISOString();return summary;
 }
-export async function loadDatabaseMetrics(week,options={}){let rows;if(options.records)rows=options.records;else{const db=await dashboardClient();const session=await dashboardSession();if(!session)throw Error('통계 DB 계정으로 연결해주세요.');const result=await db.rpc('dashboard_datasets',{dataset_keys:dashboardKeys(week)});if(result.error)throw Error('통계 DB 조회 실패: '+result.error.message);rows=result.data||[];}const summary=databaseSummary(rows,week);try{summary.sections[1]=await (options.seminar||loadSeminarMetrics)(week)}catch(err){summary.sections[1].note='세미나 조회 실패: '+err.message}return summary;}
+export async function loadDatabaseMetrics(week,options={}){let rows;if(options.records)rows=options.records;else{const db=await dashboardClient();const session=await dashboardSession();if(!session)throw Error('통계 DB 계정으로 연결해주세요.');const result=await db.rpc('dashboard_datasets',{dataset_keys:dashboardKeys(week)});if(result.error)throw Error('통계 DB 조회 실패: '+result.error.message);rows=result.data||[];}let summary=databaseSummary(rows,week);if(options.packs||!options.records)try{let packs=options.packs;if(!packs){const db=await dashboardClient();const res=await Promise.all(['dv','pv'].map(svc=>db.rpc('dashboard_latest_report',{svc})));packs=res.flatMap(r=>r.error?[]:(r.data||[]));}summary=weeklyPackSummary(packs,week,summary);}catch(err){summary.sections[0].note=(summary.sections[0].note?summary.sections[0].note+' · ':'')+'분석 리포트 조회 실패: '+err.message;}
+ try{summary.sections[1]=await (options.seminar||loadSeminarMetrics)(week)}catch(err){summary.sections[1].note='세미나 조회 실패: '+err.message}return summary;}
 
 
 // ---- 월간 지표: 통합 통계(Dashboard_DV) 리포트 저장본(report|svc|생성시각)의 월간 지표 정의를 그대로 사용 ----
@@ -113,6 +114,41 @@ export function monthlyDatabaseSummary(records,month,seminars){
  sections[1].platform_details=detail;sections[1].note='비학술 세미나 Google Sheets raw · 강의일 기준 월 집계 · 완료 강의의 신청·시청 합계와 평균 점수';
  return summary;
 }
+// ---- 주간 지표: 통계 사이트 '분석 리포트' 저장본(report|svc|생성시각)의 지표 정의·집계 규칙을 그대로 사용 ----
+// 금주(월~일)와 전주 비교. 진행 중인 주의 합계 지표는 전주의 같은 요일 범위와 비교합니다. 세미나·매출은 제외(세미나는 기존 경로 유지).
+export function weeklyMetricRow(key,def,platform,week){
+ const mt={kind:def.kind||'level',how:def.how||undefined,src:unpackSource(def.src)},label=String(def.label||key),unit=String(def.unit||'');
+ const row={key,label,platform,group:groupOf(key),kind:mt.kind,unit,value:null,previous:null,partial:false,through:'',basis:'week',note:''};
+ if(!mt.src){row.note='원천 자료 없음';return row;}
+ const a=dn(week),b=a+6,cur=evaluateMetric(mt,a,b);let pa=a-7,pb=a-1;
+ if(cur&&cur.b>=a&&cur.b<b){row.partial=true;row.through=ds(cur.b);if(mt.kind==='sum'){pb=pa+(cur.b-a);row.basis='same-days';}}
+ const prev=evaluateMetric(mt,pa,pb),round=v=>v===null||v===undefined?null:mt.kind==='avg'?Math.round(v):v;
+ row.value=round(cur?.val);row.previous=round(prev?.val);
+ if(row.value===null)row.note=cur?.none?'선택 주 자료 없음':'선택 주 집계 부족';
+ return row;
+}
+// packs: dashboard_latest_report 결과, fallback: 기존 원천 저장본 요약(databaseSummary) — 분석 리포트가 없거나 선택 주를 포함하지 않으면 그 플랫폼만 원천 저장본으로 표시
+export function weeklyPackSummary(packs,week,fallback){
+ const summary=fallback||emptyMetrics(week);summary.week=week;summary.packs=[];
+ const sec=summary.sections,notes0=sec[0].platform_notes=sec[0].platform_notes||{},notes2=sec[2].platform_notes=sec[2].platform_notes||{};
+ for(const [svc,platform] of [['dv','닥터빌'],['pv','팜빌']]){
+  const record=(packs||[]).find(r=>String(r.key).startsWith('report|'+svc+'|')&&r.data?.m);
+  const gen=record?.data?.generatedAt||record?.fetched_at||'',anchor=record?.data?.anchor||'';
+  summary.packs.push({platform,key:record?.key||'',generated_at:gen,anchor});
+  const rows=record?Object.keys(record.data.m).filter(k=>!excludedMonthlyMetrics.includes(k)).sort((a,b)=>orderOf(a)-orderOf(b)).map(k=>weeklyMetricRow(k,record.data.m[k],platform,week)):[];
+  const packEnd=record?Object.values(record.data.m).map(d=>unpackSource(d.src)?.end||'').filter(Boolean).sort().at(-1)||'':'';
+  const usable=packEnd>=week&&rows.some(r=>r.value!==null);
+  const why=!record?'통계 사이트 분석 리포트 저장본 없음':'분석 리포트 저장본('+(anchor||gen.slice(0,10))+'까지)에 선택 주 자료 없음';
+  for(const [i,notes,group] of [[0,notes0,['회원','활동성']],[2,notes2,['포인트']]]){
+   if(!usable){notes[platform]=why+' → 통계 사이트 원천 저장본으로 표시'+(notes[platform]?' · '+notes[platform]:'');continue;}
+   sec[i].rows=sec[i].rows.filter(r=>r.platform!==platform).concat(rows.filter(r=>group.includes(r.group)));
+   notes[platform]='통계 사이트 분석 리포트 '+gen.replace('T',' ').slice(0,16)+' 생성본(자료 '+(anchor||'')+'까지) 기준';
+  }
+ }
+ summary.source='doctorville_dash 분석 리포트(report|svc) · 없으면 원천 저장본';
+ return summary;
+}
+
 export async function loadMonthlyDatabaseMetrics(month,options={}){
  const {querySeminarSheet,parseGVizResponse,seminarRowsFromTable}=await import('./metrics.mjs?v=20261118-ia');
  let records=options.records;
