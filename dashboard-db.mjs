@@ -1,4 +1,4 @@
-import {emptyMetrics,activityMetrics,pointMetrics,isoWeek,dayShift,numberValue,loadSeminarMetrics} from './metrics.mjs?v=20261118-ia';
+import {emptyMetrics,activityMetrics,activityLastWeek,pointMetrics,isoWeek,dayShift,numberValue,loadSeminarMetrics} from './metrics.mjs?v=20261118-ia';
 // 통계 DB(Dashboard_DV)는 같은 Nhost(doctorville) DB에 있어 로그인한 계정 그대로 조회합니다.
 // 조회 권한은 대시보드와 같은 기준(profiles.active, role super/admin/dv)을 DB 함수(teamwork.dashboard_*)가 확인합니다.
 let database,profile,disconnected=false;
@@ -10,13 +10,15 @@ export async function dashboardSession(){if(!database||disconnected)return null;
  return allowed(profile)?data.session:null;}
 export async function loginDashboard(){disconnected=false;profile=undefined;if(!await dashboardSession())throw Error('이 계정에는 통계 DB 내부 담당자 권한(super·admin·dv)이 없습니다. 통계 사이트 관리자에게 권한을 요청해주세요.');return profile;}
 export async function disconnectDashboard(){disconnected=true;profile=undefined;}
-export function dashboardKeys(week){const keys=['api|activity','file|data/pv_activity.enc.json','file|data/points.enc.json','file|data/pv_points.enc.json'];for(const svc of ['dv','pv']){keys.push('api|get|'+svc);for(const day of [week,dayShift(week,-7)]){const w=isoWeek(day);keys.push('api|get|'+svc+'|'+JSON.stringify({week:w}),'file|data/'+(svc==='pv'?'pv/':'')+'snapshots/'+w+'.enc.json');}}return keys;}
+export function dashboardKeys(week){const keys=['api|activity','api|activityPv','file|data/pv_activity.enc.json','file|data/points.enc.json','file|data/pv_points.enc.json'];for(const svc of ['dv','pv']){keys.push('api|get|'+svc);for(const day of [week,dayShift(week,-7)]){const w=isoWeek(day);keys.push('api|get|'+svc+'|'+JSON.stringify({week:w}),'file|data/'+(svc==='pv'?'pv/':'')+'snapshots/'+w+'.enc.json');}}return keys;}
+// 활동성 저장본 선택: 선택 주간 자료가 있는 저장본을 우선, 없으면 가장 최근 주까지 있는 저장본(팜빌은 api|activityPv(자동 시트) → 예전 스크래핑 저장본 순)
+export function pickActivity(keys,map,week){const list=keys.map(k=>map.get(k)).filter(r=>r?.data&&(r.data.activity||r.data)?.weekly);if(!list.length)return null;const last=r=>activityLastWeek(r.data.activity||r.data);return list.find(r=>activityMetrics(r.data.activity||r.data,week).rows.length)||list.slice().sort((a,b)=>last(b).localeCompare(last(a)))[0];}
 export function databaseSummary(records,week){const summary=emptyMetrics(week),map=new Map(records.map(r=>[r.key,r]));summary.source='Dashboard_DV.datasets';summary.sections[0].note='Dashboard_DV DB 저장본 · 원본을 갱신하려면 통계 사이트에서 갱신해주세요.';summary.sections[0].platform_notes={};const notes=[],details=[];
 for(const [svc,platform] of [['dv','닥터빌'],['pv','팜빌']]){
  const pick=day=>{const w=isoWeek(day),dir=svc==='pv'?'pv/':'';for(const key of ['api|get|'+svc+'|'+JSON.stringify({week:w}),'api|get|'+svc,'file|data/'+dir+'snapshots/'+w+'.enc.json']){const row=map.get(key),payload=row?.data,snap=payload?.snap||payload;if(snap?.weekStart===day&&(snap.svc||'dv')===svc)return {snap,prev:payload?.prev,at:row.fetched_at};}return null;};
  const current=pick(week),previous=pick(dayShift(week,-7))?.snap||(current?.prev?.weekStart===dayShift(week,-7)?current.prev:null);
  if(current){for(const [label,k] of [['전체 회원','total'],['신규 회원','newWeek']])summary.sections[0].rows.push({label,platform,value:numberValue(current.snap.kpi?.[k]),unit:'명',previous:numberValue(previous?.kpi?.[k]??(k==='newWeek'?current.snap.kpi?.newPrevWeek:null))});summary.sections[0].platform_notes[platform]='회원 DB 저장: '+(current.at||'시각 미확인');}else summary.sections[0].platform_notes[platform]='선택한 주간의 회원 DB 저장본이 없습니다.';
- const act=map.get(svc==='dv'?'api|activity':'file|data/pv_activity.enc.json');if(act){let data=act.data.activity||act.data;
+ const act=pickActivity(svc==='dv'?['api|activity']:['api|activityPv','file|data/pv_activity.enc.json'],map,week);if(act){let data=act.data.activity||act.data;
  const part=activityMetrics(data,week);summary.sections[0].rows.push(...part.rows.map(r=>({...r,platform})));summary.sections[0].platform_notes[platform]+=' · 활동성 DB 저장: '+(act.fetched_at||'시각 미확인')+(part.note?' · '+part.note:'');}else summary.sections[0].platform_notes[platform]+=' · 활동성 DB 저장본 없음';
  const record=map.get(svc==='dv'?'file|data/points.enc.json':'file|data/pv_points.enc.json');const part=record?pointMetrics(record.data,week):{rows:[],note:'포인트 DB 저장본이 없습니다.'};part.platform=platform;part.rows=part.rows.map(r=>({...r,platform}));if(part.detail_headers)details.push({...part,detail_title:platform+' · '+part.detail_title});notes.push([platform,part.note+(record?' · DB 저장: '+record.fetched_at:'')]);summary.sections[2].rows.push(...part.rows);
 }
