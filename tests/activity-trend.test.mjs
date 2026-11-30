@@ -13,12 +13,14 @@ test('MAU·DAU 추이는 분석 리포트가 선택 주를 포함하면 그 값�
  assert.deepEqual([t['팜빌'].mau.slice(-2),t['팜빌'].dau.slice(-2),t['팜빌'].source],[[1386,1310],[154,160],'원천 저장본']);
  assert.equal(activityTrends([],[],'2026-11-23')['닥터빌'],undefined);
 });
-test('리포트·Excel에 MAU·DAU 그래프와 추이 표가 들어간다',()=>{
+test('리포트·Excel에 MAU·DAU 그래프와 추이 표가 들어간다',async()=>{
  const svg=trendChartSVG('MAU 추이',['2026-11-16','2026-11-23'],[10773,10878],'#626EE6');assert.match(svg,/<polyline/);assert.match(svg,/10,878/);assert.match(svg,/11\/23/);
  assert.match(trendChartSVG('DAU',['2026-11-16'],[null],'#000'),/자료 없음/);
+ assert.match(svg,/text-anchor="end" font-size="10" fill="#888">0<\/text>/);assert.match(svg,/width="100%"/);
+ const {niceStep}=await import('../metrics.mjs');assert.deepEqual([niceStep(2700),niceStep(40),niceStep(0)],[5000,50,1]);
  const metrics=emptyMetrics('2026-11-23');metrics.sections[0].trends=activityTrends([pack],[pvRaw],'2026-11-23',4);
  const html=weeklyBody({week:'2026-11-23',created_at:'2026-11-30',author:'a',members:[],reports:[],metrics});
- const sec=html.slice(html.indexOf('1-1.'),html.indexOf('1-2.'));assert.equal((sec.match(/<svg /g)||[]).length,4);assert.match(sec,/MAU 추이 \(최근 4주\)/);assert.match(sec,/DAU 추이/);assert.ok(!html.slice(html.indexOf('1-2.')).includes('<svg '));
+ const sec=html.slice(html.indexOf('1-1.'),html.indexOf('1-2.'));assert.equal((sec.match(/<svg /g)||[]).length,4);assert.match(sec,/MAU 추이 \(최근 4주\)/);assert.match(sec,/DAU 추이/);assert.equal((sec.match(/flex:1 1 0;min-width:0/g)||[]).length,4);assert.ok(!html.slice(html.indexOf('1-2.')).includes('<svg '));
  const layout=weeklyExcelLayout({week:'2026-11-23',created_at:'2026-11-30',author:'a',members:[],reports:[],metrics});
  const i=layout.rows.findIndex(r=>String(r.cells[0]?.value).startsWith('MAU·DAU 추이'));assert.ok(i>0);assert.deepEqual(layout.rows[i+5].cells.slice(0,3).map(c=>c.value),['2026-11-23',10878,8349]);
 });
