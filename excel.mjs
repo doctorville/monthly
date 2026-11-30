@@ -24,6 +24,7 @@ export function weeklyExcelLayout(s){
    const metrics=(part.rows||[]).filter(r=>(r.platform||(/^\[팜빌\]/.test(r.label)?'팜빌':'닥터빌'))===platform);
    if(!metrics.length)add(['지표','자료 미확인','자료 미확인',''],metricSpans);
    metrics.forEach(r=>{const previous=numberValue(r.previous),current=numberValue(r.value);add([r.label.replace(/^\[(닥터빌|팜빌)\]\s*/,''),previous??'자료 미확인',current??'자료 미확인',comparison(r)],metricSpans,'body',['',numberFormat(previous,r.unit),numberFormat(current,r.unit),'']);});
+   const trend=index===0?part.trends?.[platform]:null;if(trend){text('MAU·DAU 추이 (최근 '+trend.weeks.length+'주 · '+trend.source+')');add(['주간','MAU','DAU',''],metricSpans,'tableHeader');trend.weeks.forEach((w,i)=>add([w,numberValue(trend.mau[i])??'-',numberValue(trend.dau[i])??'-',''],metricSpans,'body',['','#,##0','#,##0','']));}
    for(const detail of (part.platform_details||[part]).filter(p=>(p.platform||'닥터빌')===platform)){
     if(!detail.detail_headers)continue;text(detail.detail_title||'상세');const count=detail.detail_headers.length;
     const spans=count===4?[[2,3],[4,5],[6,7],[8,14]]:count===5?[[2,6],[7,8],[9,10],[11,12],[13,14]]:count===6?[[2,5],[6,7],[8,9],[10,11],[12,12],[13,14]]:Array.from({length:count},(_,i)=>[2+Math.floor(i*13/count),1+Math.floor((i+1)*13/count)]);
