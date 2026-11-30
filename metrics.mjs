@@ -27,6 +27,8 @@ export function activityWeek(value){
  const parsed=new Date(date+'T12:00:00Z');
  return !Number.isNaN(parsed.valueOf())&&parsed.toISOString().slice(0,10)===date?date:'';
 }
+// 전체 기기 기준으로 저장된 마지막 주(월요일 날짜)
+export function activityLastWeek(data){const t=data?.weekly,cols=t?.cols||[],n=v=>String(v??'').replace(/\s/g,'').toLowerCase(),idx=names=>cols.findIndex(c=>names.some(x=>n(c)===n(x)));const d=idx(['주 시작일(월)','주 시작일','주차']),dev=idx(['기기','구분']);if(d<0)return '';return (t.rows||[]).filter(r=>dev<0||/^(전체|all|total)$/i.test(String(r[dev]??'').trim())).map(r=>activityWeek(r[d])).filter(Boolean).sort().at(-1)||'';}
 export function activityMetrics(data,week){
  const section={title:metricTitles[0],period:week+' ~ '+dayShift(week,6),rows:[],note:''},prev=dayShift(week,-7);
  const normal=value=>String(value??'').replace(/\s/g,'').toLowerCase();
@@ -35,11 +37,11 @@ export function activityMetrics(data,week){
  const date=index(cols,['주 시작일(월)','주 시작일','주차']),device=index(cols,['기기','구분']);
  const find=w=>rows.filter(r=>activityWeek(r[date])===w&&/^(전체|all|total)$/i.test(String(r[device]??'').trim())).at(-1);
  const now=find(week),before=find(prev);
- if(!now)section.note='해당 주 전체 기기 활동성 자료 미확인. PC/MO 사용자 수를 합산하지 않습니다.';
+ if(!now){const last=activityLastWeek(data);section.note='해당 주 전체 기기 활동성 자료 미확인'+(last?' (저장된 자료는 '+last+' 주까지 · 통계 사이트에서 갱신 필요)':'')+'. PC/MO 사용자 수를 합산하지 않습니다.';}
  else{
   if(!before)section.note='직전 주('+prev+') 전체 기기 활동성 자료 미확인. 다른 주간 값으로 대체하지 않습니다.';
-  for(const [label,unit] of [['DAU','명'],['WAU','명'],['MAU','명'],['MAU(YTD)','명'],['조회수','회'],['평균세션시간(분)','분']]){
-   const j=index(cols,[label]);if(j>=0)section.rows.push(metric(label==='MAU(YTD)'?'YTD MAU (연초 누적)':label,now[j],unit,before?.[j]));
+  for(const [label,unit,alias] of [['DAU','명'],['WAU','명'],['MAU','명'],['MAU(YTD)','명',['YTD 활성사용자','YTD MAU']],['조회수','회'],['평균세션시간(분)','분']]){
+   const j=index(cols,[label,...(alias||[])]);if(j>=0)section.rows.push(metric(label==='MAU(YTD)'?'YTD MAU (연초 누적)':label,now[j],unit,before?.[j]));
   }
  }
  const pages=data?.pageWeekly,pcols=pages?.cols||[],pdate=index(pcols,['주 시작일(월)','주 시작일','주차']),pname=index(pcols,['페이지그룹']),pv=index(pcols,['조회수']);
