@@ -24,7 +24,7 @@ for(const [svc,platform] of [['dv','닥터빌'],['pv','팜빌']]){
 }
 summary.sections[2].platform_details=details;summary.sections[2].platform_notes=Object.fromEntries(notes);summary.sections[2].note='Dashboard_DV DB 저장본 · '+notes.map(([p,n])=>p+': '+n).join('\n');summary.fetched_at=new Date().toISOString();return summary;
 }
-export async function loadDatabaseMetrics(week,options={}){let rows;if(options.records)rows=options.records;else{const db=await dashboardClient();const session=await dashboardSession();if(!session)throw Error('통계 DB 계정으로 연결해주세요.');const result=await db.rpc('dashboard_datasets',{dataset_keys:dashboardKeys(week)});if(result.error)throw Error('통계 DB 조회 실패: '+result.error.message);rows=result.data||[];}let summary=databaseSummary(rows,week);if(options.packs||!options.records)try{let packs=options.packs;if(!packs){const db=await dashboardClient();const res=await Promise.all(['dv','pv'].map(svc=>db.rpc('dashboard_latest_report',{svc})));packs=res.flatMap(r=>r.error?[]:(r.data||[]));}summary=weeklyPackSummary(packs,week,summary);}catch(err){summary.sections[0].note=(summary.sections[0].note?summary.sections[0].note+' · ':'')+'분석 리포트 조회 실패: '+err.message;}
+export async function loadDatabaseMetrics(week,options={}){let rows;if(options.records)rows=options.records;else{const db=await dashboardClient();const session=await dashboardSession();if(!session)throw Error('통계 DB 계정으로 연결해주세요.');const result=await db.rpc('dashboard_datasets',{dataset_keys:dashboardKeys(week)});if(result.error)throw Error('통계 DB 조회 실패: '+result.error.message);rows=result.data||[];}let summary=databaseSummary(rows,week);if(options.packs||!options.records)try{let packs=options.packs;if(!packs){const db=await dashboardClient();const res=await Promise.all(['dv','pv'].map(svc=>db.rpc('dashboard_latest_report',{svc})));packs=res.flatMap(r=>r.error?[]:(r.data||[]));}summary=weeklyPackSummary(packs,week,summary);summary.sections[0].trends=activityTrends(packs,rows,week);}catch(err){summary.sections[0].note=(summary.sections[0].note?summary.sections[0].note+' · ':'')+'분석 리포트 조회 실패: '+err.message;}
  try{summary.sections[1]=await (options.seminar||loadSeminarMetrics)(week)}catch(err){summary.sections[1].note='세미나 조회 실패: '+err.message}return summary;}
 
 
@@ -147,6 +147,27 @@ export function weeklyPackSummary(packs,week,fallback){
  }
  summary.source='doctorville_dash 분석 리포트(report|svc) · 없으면 원천 저장본';
  return summary;
+}
+
+// ---- 활동성 추이(MAU·DAU, 최근 n주): 지표 값과 같은 출처 — 분석 리포트가 선택 주를 포함하면 그 저장본, 아니면 통계 사이트 원천 저장본 ----
+export function activityTrends(packs,records,week,n=8){
+ const weeks=Array.from({length:n},(_,i)=>dayShift(week,-7*(n-1-i))),map=new Map((records||[]).map(r=>[r.key,r])),out={};
+ for(const [svc,platform] of [['dv','닥터빌'],['pv','팜빌']]){
+  const record=(packs||[]).find(r=>String(r.key).startsWith('report|'+svc+'|')&&r.data?.m),m=record?.data?.m;
+  const packEnd=m?Object.values(m).map(x=>unpackSource(x.src)?.end||'').filter(Boolean).sort().at(-1)||'':'';
+  let mau,dau,source;
+  if(m&&packEnd>=week&&(m.mau||m.dau)){
+   const val=(k,w)=>m[k]?weeklyMetricRow(k,m[k],platform,w).value:null;
+   mau=weeks.map(w=>val('mau',w));dau=weeks.map(w=>val('dau',w));source='분석 리포트';
+  }else{
+   const act=pickActivity(svc==='dv'?['api|activity']:['api|activityPv','file|data/pv_activity.enc.json'],map,week),data=act?(act.data.activity||act.data):null;
+   const pick=(rows,label)=>rows.find(r=>r.label===label)?.value??null;
+   const per=weeks.map(w=>data?activityMetrics(data,w).rows:[]);
+   mau=per.map(r=>pick(r,'MAU'));dau=per.map(r=>pick(r,'DAU'));source='원천 저장본';
+  }
+  if([...mau,...dau].some(v=>v!==null&&v!==undefined))out[platform]={weeks,mau,dau,source};
+ }
+ return out;
 }
 
 export async function loadMonthlyDatabaseMetrics(month,options={}){
