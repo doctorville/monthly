@@ -269,3 +269,11 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:13px 12px
 @media (max-width:760px){.mr-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.mr-two,.mr-inputs{grid-template-columns:1fr}.mr-ai-actions{margin-left:0}}
 /* 블랙 테마에서도 리포트 본문(주간·월간·경영진)은 화이트 테마와 같은 색으로 표시 */
 :where(:root[data-theme="dark"]) :where(.weekly-report,.rdoc){color-scheme:light;color:#333;--primary:#626EE6;--blue:#2F80FF;--ink:#1E1E1E;--sub:#666;--line:#E1E1E1;--surface:#EAEEF2;--card:#fff;--soft:#F5F6FA;--accent-soft:#EEF0FF;--accent-ink:#2729D9}
+
+/* 업무 편집 창: 이전 보고 내용(한 일 · 할 일) */
+.task-prev{background:#F7F8FC;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0}
+.task-prev-title{font-weight:600;font-size:13px}.task-prev-week{margin:2px 0 6px;font-size:12px}
+.task-prev-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.task-prev-grid b{font-size:12px;color:var(--sub)}.task-prev-grid p{margin:2px 0 0;font-size:13px;white-space:pre-wrap}
+:root[data-theme="dark"] .task-prev:not(:is(.weekly-report,.rdoc) *){background:var(--soft)}
+@media (max-width:560px){.task-prev-grid{grid-template-columns:1fr}}
