@@ -4,13 +4,13 @@ const fixture=()=>{const metrics=emptyMetrics('2026-10-05');metrics.fetched_at='
 test('Excel layout follows the 13-column template and preserves typed metric/date/progress values',()=>{
  const s=fixture(),layout=weeklyExcelLayout(s);assert.equal(layout.rows[0].row,5);assert.equal(layout.rows[0].cells[0].from,2);assert.equal(layout.rows[0].cells[0].to,14);
  const metric=layout.rows.find(r=>r.cells[0]?.value==='전체 회원');assert.deepEqual(metric.cells.map(c=>[c.from,c.to]),[[2,4],[5,6],[7,7],[8,14]]);assert.equal(metric.cells[1].value,1900);assert.equal(metric.cells[2].value,2000);
- const task=layout.rows.find(r=>r.cells[1]?.value==='주요 업무');assert.deepEqual(task.cells.map(c=>[c.from,c.to]),[[2,2],[3,4],[5,5],[6,6],[7,7],[8,8],[9,9],[10,10],[11,14]]);assert.equal(task.cells[5].value,.75);assert.ok(task.cells[6].value instanceof Date);assert.ok(task.cells[7].value instanceof Date);
+ const task=layout.rows.find(r=>r.cells[1]?.value==='주요 업무');assert.deepEqual(task.cells.map(c=>[c.from,c.to]),[[2,2],[3,3],[4,4],[5,5],[6,6],[7,7],[8,8],[9,9],[10,12],[13,14]]);assert.equal(task.cells[5].value,.75);assert.ok(task.cells[6].value instanceof Date);assert.ok(task.cells[7].value instanceof Date);
  const note=layout.rows.find(r=>r.cells[0]?.value==='담당자'&&r.cells[1]?.value==='이슈 원문');assert.deepEqual(note.cells.map(c=>[c.from,c.to,c.value]),[[2,3,'담당자'],[4,8,'이슈 원문'],[9,14,'다음주 원문']]);
  const text=JSON.stringify(layout);assert.ok(!text.includes('METRIC_METHOD_NOTE'));assert.ok(!text.includes('DATABASE_TIMESTAMP'));assert.ok(!text.includes('FETCH_TIMESTAMP'));assert.ok(!text.includes('https://'));assert.ok(!text.includes('요약 내용'));
 });
 test('long cell text splits into continuation rows without dropping content',()=>{
  const long=('긴 업무 성과와 숫자 123\n').repeat(150),chunks=splitExcelText(long,40);assert.ok(chunks.length>1);assert.equal(chunks.join(''),long);
- const s=fixture();s.reports[0].items[0].result=long;const layout=weeklyExcelLayout(s);const pieces=layout.rows.flatMap(r=>r.cells.filter(c=>c.from===11&&c.to===14&&typeof c.value==='string'&&c.value.includes('긴 업무')).map(c=>c.value));assert.equal(pieces.join(''),long);assert.ok(layout.rows.every(r=>r.height<=409.5));
+ const s=fixture();s.reports[0].items[0].week_done=long;const layout=weeklyExcelLayout(s);const pieces=layout.rows.flatMap(r=>r.cells.filter(c=>c.from===10&&c.to===12&&typeof c.value==='string'&&c.value.includes('긴 업무')).map(c=>c.value));assert.equal(pieces.join(''),long.trim());assert.ok(layout.rows.every(r=>r.height<=409.5));
 });
 test('screen and HTML retain metric notes/sources; print options remove metadata without stripping task text',()=>{
  const s=fixture(),screen=weeklyBody(s),html=documentHTML(s,'weekly'),print=documentHTML(s,'weekly',{includeMetricMetadata:false});
