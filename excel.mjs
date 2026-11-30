@@ -2,7 +2,7 @@ import {emptyMetrics,numberedMetricTitles,dayShift,numberValue,comparison} from 
 import {weeklyStats,weeklyReportTitles,weeklyTaskRows,weeklyWorkNotes} from './weekly.mjs?v=20261118-ia';
 export function weeklyExcelRows(s){const date=d=>d?new Date(d+'T00:00:00Z'):null;return {
  tasks:[['업무 분야','업무내용','서비스','담당자','상태','진행률','시작일','목표 일정','주요성과'],...weeklyTaskRows(s).map(i=>[i.project||'업무 분야 미지정',i.title,i.service||'',i.ownerName,i.state,i.progress/100,date(i.start),date(i.target_date),i.result||''])],
- notes:[['담당자','주요 업무 외 한 일','할 일'],...weeklyWorkNotes(s).map(n=>[n.name,n.done||'없음',n.todo||'없음'])]
+ notes:[['담당자','한 일','할 일'],...weeklyWorkNotes(s).map(n=>[n.name,n.done||'없음',n.todo||'없음'])]
 };}
 const full=[[2,14]],metricSpans=[[2,4],[5,6],[7,7],[8,14]],taskSpans=[[2,2],[3,4],[5,5],[6,6],[7,7],[8,8],[9,9],[10,10],[11,14]],noteSpans=[[2,3],[4,8],[9,14]];
 const width=20.625,bodyLine=15.5,maxLines=22;
