@@ -277,3 +277,10 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:13px 12px
 .task-prev-grid b{font-size:12px;color:var(--sub)}.task-prev-grid p{margin:2px 0 0;font-size:13px;white-space:pre-wrap}
 :root[data-theme="dark"] .task-prev:not(:is(.weekly-report,.rdoc) *){background:var(--soft)}
 @media (max-width:560px){.task-prev-grid{grid-template-columns:1fr}}
+
+/* 개인 목표: 업무별 비중 합계 */
+.personal-goal-table tr.weight-total th{text-align:right}
+.personal-goal-table tr.weight-total td{font-weight:700}
+.personal-goal-table tr.weight-total td.ok{color:#13664D}.personal-goal-table tr.weight-total td.warn{color:#C53030}
+.personal-goal-table input[data-field="weight"]{width:100%;text-align:right}
+:root[data-theme="dark"] .personal-goal-table tr.weight-total td.ok:not(:is(.weekly-report,.rdoc) *){color:#7FD8B0}:root[data-theme="dark"] .personal-goal-table tr.weight-total td.warn:not(:is(.weekly-report,.rdoc) *){color:#FF9A8A}
