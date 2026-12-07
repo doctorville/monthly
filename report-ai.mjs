@@ -6,8 +6,19 @@ export function monthlyAISections(s){const ai=s.ai_summary,latest=new Map();for(
  return '<section class="report-section"><h2>1. 지표</h2>'+(ai?summaryTable(['플랫폼','지표명','값 / 실적','비교 / 설명'],ai.metrics.map(x=>[x.platform,x.name,x.value,x.comparison])):'<p class="report-muted">요약 미생성 · 지표는 저장된 주간 통합문서의 실제 수치를 바탕으로 정리합니다.</p>')+'</section><section class="report-section"><h2>2. 한 일</h2>'+summaryTable(['업무','성과 요약'],done)+'</section><section class="report-section"><h2>3. 할 일</h2>'+summaryTable(['업무 / 계획','진행 상황 및 다음 행동'],todo)+'</section><section class="report-section"><h2>4. 자문 요청사항</h2><div class="detail" style="min-height:80px;border:1px solid #dce5ef;padding:12px">'+e(s.advisory_request||'')+'</div></section>';
 }
 export function latestWeeklyDocument(documents,week){return documents.filter(d=>d.kind==='weekly'&&d.period===week).slice().sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))||String(b.id).localeCompare(String(a.id)))[0]||null;}
+// GPT 작업: 서버가 OpenAI 백그라운드 작업을 접수(start)하면 4초마다 완료 여부를 확인(poll)합니다. 예전 서버는 바로 결과를 돌려줍니다.
+export async function invokeAI(client,body,{wait=4000,limit=360000,sleep=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>Date.now()}={}){
+ let r=await client.functions.invoke('report-ai',{body:{...body,action:'start'}});
+ const ticket=r.data?.ticket,started=now();
+ while(!r.error&&r.data?.pending){
+  if(now()-started>limit)return {data:{error:'GPT 작업이 6분 넘게 끝나지 않았습니다. 잠시 후 다시 시도해주세요.'},error:null};
+  await sleep(wait);
+  r=await client.functions.invoke('report-ai',{body:{action:'poll',ticket}});
+ }
+ return r;
+}
 export async function summarizeDocument(client,documentId){
- const {data,error}=await client.functions.invoke('report-ai',{body:{document_id:documentId}});
+ const {data,error}=await invokeAI(client,{document_id:documentId});
  if(error||data?.error){
   let detail=data?.error||'';
   const context=error?.context;let status=context?.status;
@@ -20,7 +31,7 @@ export async function summarizeDocument(client,documentId){
 }
 
 export async function generateExecutiveReport(client,documentId){
- const {data,error}=await client.functions.invoke('report-ai',{body:{document_id:documentId,mode:'executive'}});
+ const {data,error}=await invokeAI(client,{document_id:documentId,mode:'executive'});
  if(error||data?.error){let detail=data?.error||'';const context=error?.context;if(!detail&&typeof context?.json==='function'){try{const body=await (context.clone?context.clone():context).json();detail=body.error||body.message||'';}catch{}}throw Error('경영진 보고서 생성 실패'+(context?.status?' (HTTP '+context.status+')':'')+': '+(detail||'함수 배포 및 연결 상태를 확인해주세요.'));}
  if(!data?.executive||data.source_document_id!==documentId)throw Error('경영진 보고서 응답을 확인하지 못했습니다. report-ai 함수의 최신 버전을 배포해주세요.');
  return data;
