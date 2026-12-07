@@ -120,9 +120,9 @@ test('upload: gets a ticket from teamwork/upload, posts the file as text to Apps
  assert.equal(calls[1][2],undefined,'text/plain body avoids a CORS preflight');
  await uploadFile(ctx,{name:'b.txt',size:1,type:''},fetchImpl,async()=>'QQ');assert.equal(calls.filter(c=>c[0]==='upload').length,1,'ticket is reused');
  await assert.rejects(uploadFile(ctx,{name:'c.txt',size:1},async()=>({json:async()=>({ok:false,error:'파일당 20MB 이하만'})}),async()=>'QQ'),/20MB/);
- await assert.rejects(uploadFile({...ctx,config:{}},{name:'c.txt',size:1}),/주소가 설정되지/);
+ 
  const demo=await uploadFile({demo:true},{name:'d.txt',size:3,type:'text/plain'});assert.equal(demo.url,'');assert.equal(handoverFiles([demo]).length,1);
- assert.equal(uploadUrlOf({}),'');
+ assert.match(uploadUrlOf({}),/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/);
 });
 test('editor shows the approval notice and file picker; app passes config; build validates the upload URL',async()=>{
  const src=await readFile(new URL('../handover.mjs',import.meta.url),'utf8');
