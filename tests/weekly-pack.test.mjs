@@ -30,3 +30,17 @@ test('분석 리포트를 우선 쓰고, 없거나 선택 주를 포함하지 �
  assert.deepEqual(later.sections[0].rows.filter(r=>r.platform==='닥터빌').map(r=>r.value),[1]);
  assert.match(later.sections[0].platform_notes['닥터빌'],/2026-11-22까지\)에 선택 주 자료 없음/);
 });
+test('분석 리포트가 선택 주 일부(월요일)만 포함하면 값이 더 많은 원천 저장본을 쓴다',()=>{
+ const partial={key:'report|dv|2026-12-01T06:30:02Z',data:{generatedAt:'2026-12-01T06:30:02Z',anchor:'2026-11-30',m:{
+  total:{label:'전체 회원 (가입 누적)',kind:'level',unit:'명',src:{d:[['2026-11-29',65654],['2026-11-30',65655]],end:'2026-11-30'}},
+  mau:{label:'MAU',kind:'level',unit:'명',src:{w:[['2026-11-23',10878]],end:'2026-11-29'}},
+  earn:{label:'포인트 적립',kind:'sum',unit:'P',src:{w:[['2026-11-23',225286401]],end:'2026-11-29'}}}}};
+ const fb=()=>{const s=databaseSummary([],'2026-11-30');s.sections[0].rows=[{platform:'닥터빌',label:'MAU',value:10991,group:'활동성'},{platform:'닥터빌',label:'DAU',value:8454,group:'활동성'}];s.sections[2].rows=[{platform:'닥터빌',label:'포인트 적립',value:230000000}];return s;};
+ const s=weeklyPackSummary([partial],'2026-11-30',fb());
+ assert.deepEqual(s.sections[0].rows.filter(r=>r.platform==='닥터빌').map(r=>[r.label,r.value]),[['MAU',10991],['DAU',8454]]);
+ assert.equal(s.sections[2].rows[0].value,230000000);
+ assert.match(s.sections[0].platform_notes['닥터빌'],/선택 주 일부만 포함/);
+ // 원천 저장본에 값이 없으면 일부만 포함한 분석 리포트라도 쓴다(진행 중인 주)
+ const empty=databaseSummary([],'2026-11-30');empty.sections[0].rows=[{platform:'닥터빌',label:'MAU',value:null,group:'활동성'}];
+ const s2=weeklyPackSummary([partial],'2026-11-30',empty);assert.ok(s2.sections[0].rows.some(r=>r.label==='전체 회원 (가입 누적)'&&r.value===65655));
+});
