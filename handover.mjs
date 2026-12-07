@@ -8,7 +8,7 @@ export const blankHandoverItem=()=>({task:'',details:'',urls:[],files:[]});
 const MAX_ITEMS=30,MAX_TASK=200,MAX_DETAILS=200000,MAX_URLS=20;
 // 첨부 파일: doctorville123@gmail.com 드라이브 「팀워크」 폴더에 저장(Apps Script 웹 앱 apps-script/teamwork_upload.gs).
 // 배포한 웹 앱의 /exec 주소. 빌드 시 TEAMWORK_UPLOAD_URL(→ REPORT_CONFIG.uploadUrl)이 있으면 그 값을 씁니다.
-export const UPLOAD_URL='';
+export const UPLOAD_URL='https://script.google.com/macros/s/AKfycbyFoiTTIKapdZ8XNlBN7oXa3muRKJt3H1Okxf799oZJiVuf1URG3CWL386sRPwNmFmyXg/exec';
 export const MAX_FILES=10,MAX_FILE_BYTES=20*1024*1024;
 const BLOCKED_FILE=/\.(exe|bat|cmd|com|msi|scr|ps1|vbs|js|jar|sh|app|dll)$/i;
 export const uploadUrlOf=cfg=>String(cfg?.uploadUrl||UPLOAD_URL||'').trim();
