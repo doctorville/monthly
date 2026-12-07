@@ -4,8 +4,37 @@ import {escapeHTML as e} from './core.mjs?v=20261118-ia';
 
 export const isHandoverManager=member=>member?.role==='admin';
 export const handoverStatus={draft:'작성 중',shared:'확인 대기',confirmed:'확인 완료'};
-export const blankHandoverItem=()=>({task:'',details:'',urls:[]});
+export const blankHandoverItem=()=>({task:'',details:'',urls:[],files:[]});
 const MAX_ITEMS=30,MAX_TASK=200,MAX_DETAILS=200000,MAX_URLS=20;
+// 첨부 파일: doctorville123@gmail.com 드라이브 「팀워크」 폴더에 저장(Apps Script 웹 앱 apps-script/teamwork_upload.gs).
+// 배포한 웹 앱의 /exec 주소. 빌드 시 TEAMWORK_UPLOAD_URL(→ REPORT_CONFIG.uploadUrl)이 있으면 그 값을 씁니다.
+export const UPLOAD_URL='';
+export const MAX_FILES=10,MAX_FILE_BYTES=20*1024*1024;
+const BLOCKED_FILE=/\.(exe|bat|cmd|com|msi|scr|ps1|vbs|js|jar|sh|app|dll)$/i;
+export const uploadUrlOf=cfg=>String(cfg?.uploadUrl||UPLOAD_URL||'').trim();
+export const fileSizeText=n=>!Number.isFinite(n)?'':n<1024?n+'B':n<1048576?Math.round(n/1024)+'KB':(n/1048576).toFixed(1)+'MB';
+// 업로드 전에 고른 파일 점검(크기·개수·실행 파일)
+export function checkPickedFiles(picked,current=0){
+ const list=[...picked];
+ if(current+list.length>MAX_FILES)throw Error('첨부 파일은 업무별 '+MAX_FILES+'개까지 올릴 수 있습니다.');
+ for(const f of list){
+  if(!f.size)throw Error('빈 파일은 첨부할 수 없습니다: '+f.name);
+  if(f.size>MAX_FILE_BYTES)throw Error('파일당 20MB 이하만 첨부할 수 있습니다: '+f.name);
+  if(BLOCKED_FILE.test(f.name))throw Error('실행 파일은 첨부할 수 없습니다: '+f.name);
+ }
+ return list;
+}
+// 저장할 첨부 정보: 드라이브 파일 주소만 허용(데모는 주소 없이 이름만)
+export function handoverFiles(value){
+ const list=Array.isArray(value)?value:[];
+ if(list.length>MAX_FILES)throw Error('첨부 파일은 업무별 '+MAX_FILES+'개까지 올릴 수 있습니다.');
+ return list.map(f=>{
+  const out={id:String(f?.id??''),name:String(f?.name??'').trim().slice(0,150),size:Number(f?.size)||0,mime:String(f?.mime??'').slice(0,120),url:String(f?.url??'')};
+  if(!out.name||!/^[\w-]{1,200}$/.test(out.id))throw Error('첨부 파일 정보가 올바르지 않습니다: '+(out.name||'(이름 없음)'));
+  if(out.url&&!/^https:\/\/(drive|docs)\.google\.com\/[^\s"'<>]{1,500}$/.test(out.url))throw Error('첨부 파일 주소가 올바르지 않습니다: '+out.name);
+  return out;
+ });
+}
 
 // ── 서식 있는 본문(HTML) 정리: 허용한 태그·속성·스타일만 남깁니다(Word 붙여넣기 포함). ──
 const ALLOWED=new Set('p div br span b strong i em u s strike sub sup font h1 h2 h3 h4 ul ol li blockquote pre code hr table caption colgroup col thead tbody tfoot tr th td a'.split(' '));
@@ -55,8 +84,8 @@ export function parseUrls(value){
  return list.map(v=>{let url;try{url=new URL(v)}catch{throw Error('참고 URL 형식을 확인해주세요: '+v)}if(!/^https?:$/.test(url.protocol)||v.length>2000)throw Error('참고 URL은 http:// 또는 https://로 시작해야 합니다: '+v);return v;});
 }
 export function handoverItems(items){
- const rows=(items||[]).map(i=>({task:String(i.task??'').trim(),details:sanitizeRichText(i.details),urls:parseUrls(i.urls)}))
-  .filter(i=>i.task||!richTextIsEmpty(i.details)||i.urls.length);
+ const rows=(items||[]).map(i=>({task:String(i.task??'').trim(),details:sanitizeRichText(i.details),urls:parseUrls(i.urls),files:handoverFiles(i.files)}))
+  .filter(i=>i.task||!richTextIsEmpty(i.details)||i.urls.length||i.files.length);
  if(!rows.length)throw Error('주요 업무를 한 개 이상 입력해주세요.');
  if(rows.length>MAX_ITEMS)throw Error('업무는 '+MAX_ITEMS+'개까지 추가할 수 있습니다.');
  rows.forEach((r,n)=>{
@@ -147,6 +176,25 @@ async function removeHandover(ctx,row){
  if(!data.length)throw Error('이미 인수인계되었거나 삭제되었습니다. 새로고침해주세요.');
 }
 
+// ── 첨부 파일 업로드: 서버에서 15분짜리 티켓을 받은 뒤 Apps Script 웹 앱으로 한 개씩 전송 ──
+let ticketCache=null;
+async function uploadTicket(ctx){
+ if(ticketCache&&ticketCache.user===ctx.member.id&&ticketCache.until>Date.now())return ticketCache.ticket;
+ const {data,error}=await ctx.client.functions.invoke('upload',{body:{action:'ticket'}});
+ if(error||!data?.ok){let msg=data?.error||error?.message||'업로드 권한을 받지 못했습니다.';try{const j=await error?.context?.json?.();if(j?.error)msg=j.error;}catch{}throw Error(msg);}
+ ticketCache={user:ctx.member.id,ticket:data.ticket,until:Date.now()+Math.max(60,(data.expiresIn||900)-120)*1000};
+ return data.ticket;
+}
+const readBase64=file=>new Promise((ok,bad)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>bad(Error('파일을 읽지 못했습니다.'));r.readAsDataURL(file);});
+export async function uploadFile(ctx,file,fetchImpl=fetch,toBase64=readBase64){
+ if(ctx.demo)return {id:'demo-'+crypto.randomUUID(),name:file.name,size:file.size,mime:file.type||'',url:''};
+ const url=uploadUrlOf(ctx.config);if(!url)throw Error('첨부 업로드 주소가 설정되지 않았습니다.');
+ const ticket=await uploadTicket(ctx),b64=await toBase64(file);
+ let j;try{j=await (await fetchImpl(url,{method:'POST',body:JSON.stringify({ticket,name:file.name,mime:file.type||'application/octet-stream',b64})})).json();}catch{throw Error('업로드 서버에 연결하지 못했습니다.');}
+ if(!j?.ok){if(/권한|만료/.test(j?.error||''))ticketCache=null;throw Error(j?.error||'업로드 실패');}
+ return handoverFiles([j.file])[0];
+}
+
 // ── 서식 편집기(글자색·배경색·글자 크기·굵게·표 등) ──
 const FONT_SIZES=[10,12,14,16,18,20,24,28,32];
 function toolbarHTML(){
@@ -195,11 +243,12 @@ function bindRichEditor(wrap){
 // ── 화면 ──
 let demoViewer='';
 const fmt=d=>d?new Date(d).toLocaleString('ko-KR',{dateStyle:'short',timeStyle:'short'}):'-';
+export function filesHTML(files){return files?.length?'<ul class="handover-files">'+files.map(f=>'<li>'+(f.url?'<a href="'+e(f.url)+'" target="_blank" rel="noopener noreferrer">'+e(f.name)+'</a>':e(f.name)+' <span class="muted">(데모 · 저장 안 됨)</span>')+(f.size?' <span class="muted">'+fileSizeText(f.size)+'</span>':'')+'</li>').join('')+'</ul>':'<p class="muted">없음</p>';}
 function urlsHTML(urls){return urls?.length?'<ul class="handover-urls">'+urls.map(u=>'<li><a href="'+e(u)+'" target="_blank" rel="noopener noreferrer">'+e(u)+'</a></li>').join('')+'</ul>':'<p class="muted">없음</p>';}
 export function handoverBody(h,members){
  const name=id=>members.find(m=>m.id===id)?.name||'미지정';
  return '<p class="muted">인계자 '+e(name(h.owner_id))+' → 인수자 '+e(h.receiver_id?name(h.receiver_id):'미지정')+' · '+e(handoverStatus[h.status]||h.status)+'</p>'
-  +(h.items||[]).map((i,n)=>'<section class="handover-view-item"><h3>업무 '+(n+1)+'. '+e(i.task)+'</h3><h4>업무 세부 내용</h4><div class="rich-content">'+(sanitizeRichText(i.details)||'<p class="muted">없음</p>')+'</div><h4>참고 URL</h4>'+urlsHTML(i.urls)+'</section>').join('');
+  +(h.items||[]).map((i,n)=>'<section class="handover-view-item"><h3>업무 '+(n+1)+'. '+e(i.task)+'</h3><h4>업무 세부 내용</h4><div class="rich-content">'+(sanitizeRichText(i.details)||'<p class="muted">없음</p>')+'</div><h4>참고 URL</h4>'+urlsHTML(i.urls)+'<h4>첨부 파일</h4>'+filesHTML(i.files)+'</section>').join('');
 }
 export async function handoverPage(ctx){
  const realMember=ctx.member,today=ctx.today||kstDate(Date.now()),quarter=quarterOf(today);
@@ -227,31 +276,52 @@ export async function handoverPage(ctx){
  document.getElementById('ho-refresh').onclick=()=>ctx.run(reload);
  if(ctx.demo)document.getElementById('ho-viewer').onchange=ev=>{demoViewer=ev.target.value;ctx.run(reload);};
  if(error)return;
- const others=ctx.members.filter(m=>m.id!==me.id);
+ const others=ctx.members.filter(m=>m.id!==me.id),canAttach=ctx.demo||!!uploadUrlOf(ctx.config);
  function openEditor(row,shareNow=false){
   const draft=structuredClone(row||{items:[blankHandoverItem()],receiver_id:'',status:'draft'});
+  draft.items=draft.items.map(i=>({...i,files:Array.isArray(i.files)?i.files:[]}));
+  let uploading=0;
   const itemHTML=(i,n)=>'<section class="handover-item" data-ho-item><div class="item-head"><h3>업무 '+(n+1)+'</h3><button type="button" data-ho-remove '+(draft.items.length<2?'hidden':'')+'>업무 삭제</button></div>'
    +'<div class="field"><label>주요 업무<input data-ho-field="task" maxlength="'+MAX_TASK+'" value="'+e(i.task)+'" placeholder="예) 제휴 세미나 운영"></label></div>'
    +'<div class="field"><span class="rt-label">업무 세부 내용</span><div class="rt-editor">'+toolbarHTML()+'<div class="rt-area rich-content" contenteditable="true" role="textbox" aria-multiline="true" aria-label="업무 세부 내용 '+(n+1)+'">'+sanitizeRichText(i.details)+'</div></div><p class="muted">Word·엑셀에서 표를 복사해 붙여넣을 수 있습니다. 그림은 붙여넣어지지 않습니다.</p></div>'
-   +'<div class="field"><label>참고 URL <span class="muted">(한 줄에 하나씩)</span><textarea data-ho-field="urls" rows="2" placeholder="https://">'+e(Array.isArray(i.urls)?i.urls.join('\n'):String(i.urls||''))+'</textarea></label></div></section>';
-  const capture=()=>{draft.items=[...dialog.querySelectorAll('[data-ho-item]')].map(el=>({task:el.querySelector('[data-ho-field="task"]').value,details:el.querySelector('.rt-area').innerHTML,urls:el.querySelector('[data-ho-field="urls"]').value}));draft.receiver_id=dialog.querySelector('#ho-receiver').value;};
+   +'<div class="field"><label>참고 URL <span class="muted">(한 줄에 하나씩)</span><textarea data-ho-field="urls" rows="2" placeholder="https://">'+e(Array.isArray(i.urls)?i.urls.join('\n'):String(i.urls||''))+'</textarea></label></div>'
+   +'<div class="field handover-attach"><span class="rt-label">첨부 파일 <span class="muted">(업무별 '+MAX_FILES+'개 · 파일당 20MB)</span></span>'
+   +((i.files||[]).length?'<ul class="handover-files">'+i.files.map((f,k)=>'<li>'+(f.url?'<a href="'+e(f.url)+'" target="_blank" rel="noopener noreferrer">'+e(f.name)+'</a>':e(f.name))+(f.size?' <span class="muted">'+fileSizeText(f.size)+'</span>':'')+' <button type="button" data-ho-file-remove="'+k+'" aria-label="'+e(f.name)+' 첨부 해제">✕</button></li>').join('')+'</ul>':'')
+   +(canAttach?'<label class="handover-file-pick"><input type="file" multiple data-ho-files aria-label="첨부할 파일 선택"></label><span class="muted" data-ho-file-status></span>':'<p class="muted">첨부 기능 준비 중입니다(업로드 주소 미설정).</p>')+'</div></section>';
+  const capture=()=>{draft.items=[...dialog.querySelectorAll('[data-ho-item]')].map((el,n)=>({task:el.querySelector('[data-ho-field="task"]').value,details:el.querySelector('.rt-area').innerHTML,urls:el.querySelector('[data-ho-field="urls"]').value,files:draft.items[n]?.files||[]}));draft.receiver_id=dialog.querySelector('#ho-receiver').value;};
   const draw=()=>{
    dialog.innerHTML='<form method="dialog" class="handover-form"><header><h2 id="ho-dialog-title">인수인계서 '+(row?'수정':'작성')+'</h2><button type="button" data-ho-close aria-label="닫기">✕</button></header><div class="handover-dialog-body">'
+    +(canAttach?'<p class="handover-attach-note" role="note"><strong>첨부 전 확인</strong> 회사 내 개인정보·본인 개인정보·전략 수립 내용·계약서는 팀장 또는 사업부장의 사전 승인(메일·구두) 후 첨부해주세요. 첨부 파일은 doctorville123 계정 구글 드라이브 「팀워크」 폴더에 저장됩니다.</p>':'')
     +draft.items.map(itemHTML).join('')+'<button type="button" id="ho-add-item" class="handover-add">+ 업무 추가</button></div>'
     +'<footer><label>인수받을 사람<select id="ho-receiver"><option value="">선택해주세요</option>'+others.map(m=>'<option value="'+e(m.id)+'"'+(m.id===draft.receiver_id?' selected':'')+'>'+e(m.name)+' · '+e(m.team)+'</option>').join('')+'</select></label><div class="actions"><button type="button" data-ho-close>취소</button><button type="button" id="ho-save">저장</button><button type="button" id="ho-handover" class="primary">인수인계</button></div><p class="error" id="ho-error"></p></footer></form>';
    dialog.querySelectorAll('.rt-editor').forEach(bindRichEditor);
    dialog.querySelectorAll('[data-ho-close]').forEach(b=>b.onclick=()=>{if(confirm('저장하지 않은 내용은 사라집니다. 닫을까요?'))dialog.close();});
    dialog.querySelector('#ho-add-item').onclick=()=>{capture();if(draft.items.length>=MAX_ITEMS){dialog.querySelector('#ho-error').textContent='업무는 '+MAX_ITEMS+'개까지 추가할 수 있습니다.';return;}draft.items.push(blankHandoverItem());draw();dialog.querySelector('[data-ho-item]:last-of-type [data-ho-field="task"]').focus();};
    dialog.querySelectorAll('[data-ho-remove]').forEach((b,n)=>b.onclick=()=>{capture();if(!confirm('업무 '+(n+1)+'을(를) 삭제할까요?'))return;draft.items.splice(n,1);draw();});
-   const submit=share=>ctx.run(async()=>{capture();try{
+   const submit=share=>ctx.run(async()=>{if(uploading){dialog.querySelector('#ho-error').textContent='파일을 올리는 중입니다. 끝난 뒤 저장해주세요.';return;}capture();try{
     if(share&&!draft.receiver_id)throw Error('인수받을 사람을 선택해주세요.');
     if(share&&!confirm(name(draft.receiver_id)+'님에게 인수인계할까요? 인수인계 후에는 회수하기 전까지 수정할 수 없습니다.'))return;
     await saveHandover(ctx,{...draft,id:row?.id,owner_id:row?.owner_id,updated_at:row?.updated_at,created_at:row?.created_at,status:row?.status||'draft'},{share});
     dialog.close();ctx.toast(share?name(draft.receiver_id)+'님에게 인수인계했습니다.':'인수인계서를 저장했습니다.');await reload();
    }catch(err){dialog.querySelector('#ho-error').textContent=err.message;}});
+   dialog.querySelectorAll('[data-ho-item]').forEach((el,n)=>{
+    el.querySelectorAll('[data-ho-file-remove]').forEach(b=>b.onclick=()=>{capture();const f=draft.items[n].files[Number(b.dataset.hoFileRemove)];if(!f||!confirm(f.name+' 첨부를 해제할까요? (드라이브에 올라간 파일은 그대로 남습니다)'))return;draft.items[n].files.splice(Number(b.dataset.hoFileRemove),1);draw();});
+    const input=el.querySelector('[data-ho-files]');if(!input)return;
+    input.onchange=async()=>{const status=el.querySelector('[data-ho-file-status]'),errBox=dialog.querySelector('#ho-error');errBox.textContent='';
+     let picked;try{picked=checkPickedFiles(input.files,draft.items[n].files.length);}catch(err){errBox.textContent=err.message;input.value='';return;}
+     if(!picked.length)return;
+     uploading++;setBusy();const done=[],fails=[];
+     try{for(const [k,f] of picked.entries()){status.textContent='올리는 중… ('+(k+1)+'/'+picked.length+') '+f.name;
+       try{done.push(await uploadFile(ctx,f));}catch(err){fails.push(f.name+' ('+err.message+')');}}}
+     finally{uploading--;}
+     capture();draft.items[n].files.push(...done);draw();setBusy();
+     if(fails.length)dialog.querySelector('#ho-error').textContent='올리지 못한 파일: '+fails.join(', ');
+     else ctx.toast(done.length+'개 파일을 첨부했습니다. 저장해야 인수인계서에 반영됩니다.');};
+   });
    dialog.querySelector('#ho-save').onclick=()=>submit(false);
    dialog.querySelector('#ho-handover').onclick=()=>submit(true);
   };
+  function setBusy(){dialog.querySelectorAll('#ho-save,#ho-handover').forEach(b=>{b.disabled=uploading>0;});}
   draw();dialog.showModal();
   if(shareNow)dialog.querySelector('#ho-receiver').focus();else dialog.querySelector('[data-ho-field="task"]').focus();
  }
