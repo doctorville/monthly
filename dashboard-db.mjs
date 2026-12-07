@@ -137,11 +137,14 @@ export function weeklyPackSummary(packs,week,fallback){
   summary.packs.push({platform,key:record?.key||'',generated_at:gen,anchor});
   const rows=record?Object.keys(record.data.m).filter(k=>!excludedMonthlyMetrics.includes(k)).sort((a,b)=>orderOf(a)-orderOf(b)).map(k=>weeklyMetricRow(k,record.data.m[k],platform,week)):[];
   const packEnd=record?Object.values(record.data.m).map(d=>unpackSource(d.src)?.end||'').filter(Boolean).sort().at(-1)||'':'';
-  const usable=packEnd>=week&&rows.some(r=>r.value!==null);
-  const why=!record?'통계 사이트 분석 리포트 저장본 없음':'분석 리포트 저장본('+(anchor||gen.slice(0,10))+'까지)에 선택 주 자료 없음';
+  // 분석 리포트가 선택 주 전체(월~일)를 포함할 때만 그대로 쓰고, 일부만 포함하면 원천 저장본에 값이 더 많을 때 원천 저장본을 씁니다.
+  const full=packEnd>=dayShift(week,6),filled=list=>list.filter(r=>r.value!==null&&r.value!==undefined&&r.value!=='').length;
   for(const [i,notes,group] of [[0,notes0,['회원','활동성']],[2,notes2,['포인트']]]){
+   const packRows=rows.filter(r=>group.includes(r.group)),rawRows=sec[i].rows.filter(r=>r.platform===platform);
+   const usable=packEnd>=week&&packRows.some(r=>r.value!==null)&&(full||filled(packRows)>filled(rawRows));
+   const why=!record?'통계 사이트 분석 리포트 저장본 없음':packEnd>=week&&!full?'분석 리포트 저장본('+(anchor||gen.slice(0,10))+'까지)이 선택 주 일부만 포함':'분석 리포트 저장본('+(anchor||gen.slice(0,10))+'까지)에 선택 주 자료 없음';
    if(!usable){notes[platform]=why+' → 통계 사이트 원천 저장본으로 표시'+(notes[platform]?' · '+notes[platform]:'');continue;}
-   sec[i].rows=sec[i].rows.filter(r=>r.platform!==platform).concat(rows.filter(r=>group.includes(r.group)));
+   sec[i].rows=sec[i].rows.filter(r=>r.platform!==platform).concat(packRows);
    notes[platform]='통계 사이트 분석 리포트 '+gen.replace('T',' ').slice(0,16)+' 생성본(자료 '+(anchor||'')+'까지) 기준';
   }
  }
@@ -156,7 +159,7 @@ export function activityTrends(packs,records,week,n=8){
   const record=(packs||[]).find(r=>String(r.key).startsWith('report|'+svc+'|')&&r.data?.m),m=record?.data?.m;
   const packEnd=m?Object.values(m).map(x=>unpackSource(x.src)?.end||'').filter(Boolean).sort().at(-1)||'':'';
   let mau,dau,source;
-  if(m&&packEnd>=week&&(m.mau||m.dau)){
+  if(m&&packEnd>=dayShift(week,6)&&(m.mau||m.dau)){
    const val=(k,w)=>m[k]?weeklyMetricRow(k,m[k],platform,w).value:null;
    mau=weeks.map(w=>val('mau',w));dau=weeks.map(w=>val('dau',w));source='분석 리포트';
   }else{
