@@ -270,7 +270,7 @@ function monthlyFilesPage(){
  bindDocumentActions();
 }
 
-function kpiHandoverPage(){shell('<h1>인수인계서</h1><section class="panel">인수인계서를 불러오는 중입니다…</section>');handoverPage({shell,member:me,user,members,client,demo,run,toast,today,setReminder:n=>{handoverReminder=n},isActive:()=>view==='kpi-handover'}).catch(err=>{if(view==='kpi-handover')shell('<h1>인수인계서</h1><section class="panel error">'+e(err.message)+'</section>');});}
+function kpiHandoverPage(){shell('<h1>인수인계서</h1><section class="panel">인수인계서를 불러오는 중입니다…</section>');handoverPage({shell,member:me,user,members,client,demo,run,toast,today,config:cfg,setReminder:n=>{handoverReminder=n},isActive:()=>view==='kpi-handover'}).catch(err=>{if(view==='kpi-handover')shell('<h1>인수인계서</h1><section class="panel error">'+e(err.message)+'</section>');});}
 function kpiResponsibilitiesPage(){shell('<h1>개인 업무 R&amp;R</h1><section class="panel">업무 R&amp;R을 불러오는 중입니다…</section>');teamResponsibilitiesPage({shell,member:me,user,members,client,demo,run,toast,isActive:()=>view==='kpi-rr'}).catch(err=>{if(view==='kpi-rr')shell('<h1>개인 업무 R&amp;R</h1><section class="panel error">'+e(err.message)+'</section>');});}
 
 // ---- 월 성과 보고서 편집 ----

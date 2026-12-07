@@ -284,3 +284,9 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:13px 12px
 .personal-goal-table tr.weight-total td.ok{color:#13664D}.personal-goal-table tr.weight-total td.warn{color:#C53030}
 .personal-goal-table input[data-field="weight"]{width:100%;text-align:right}
 :root[data-theme="dark"] .personal-goal-table tr.weight-total td.ok:not(:is(.weekly-report,.rdoc) *){color:#7FD8B0}:root[data-theme="dark"] .personal-goal-table tr.weight-total td.warn:not(:is(.weekly-report,.rdoc) *){color:#FF9A8A}
+
+/* 인수인계서: 첨부 파일 */
+.handover-attach-note{margin:0 0 14px;padding:10px 14px;border:1px solid #F0C36D;border-radius:8px;background:#FFF8E5;color:#5C4400;font-size:13px;line-height:1.6}
+.handover-files{list-style:none;margin:6px 0;padding:0;display:flex;flex-direction:column;gap:4px}.handover-files li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}.handover-files li::before{content:'📎'}.handover-files button{padding:2px 8px;font-size:12px}
+.handover-file-pick{display:inline-flex;align-items:center;gap:8px;margin:4px 12px 0 0;font-size:13px;cursor:pointer}.handover-file-pick input{width:auto;margin:0;border:0;padding:0;background:none;box-shadow:none}
+:root[data-theme="dark"] .handover-attach-note:not(:is(.weekly-report,.rdoc) *){background:#3A2F12;border-color:#7A6128;color:#F3DFA8}
