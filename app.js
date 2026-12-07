@@ -1,7 +1,7 @@
 import {teamResponsibilitiesPage} from './team-responsibilities.mjs?v=20261118-ia';
 import {createMemberAccount,loadAccounts,accountsTableHTML,memberInput} from './member-admin.mjs?v=20261118-ia';
 import {handoverPage,staleHandoverCount,refreshReminder} from './handover.mjs?v=20261118-ia';
-import {summarizeDocument,latestWeeklyDocument,generateExecutiveReport} from './report-ai.mjs?v=20261118-ia';
+import {summarizeDocument,latestWeeklyDocument,generateExecutiveReport,invokeAI} from './report-ai.mjs?v=20261118-ia';
 import {createClient,isConfigured} from './nhost-client.mjs?v=20261118-ia';
 import {homeSummary,dday} from './home-summary.mjs?v=20261118-ia';
 import {readTheme,applyTheme,saveTheme,nextTheme,themeToggleHTML} from './theme.mjs?v=20261118-ia';
@@ -243,7 +243,7 @@ async function monthlyReviewPage(){const admin=me.role==='admin',target=admin&&r
  +(tasks.length?'<section class="panel mr-mission"><h2>이번 달 미션</h2><p class="muted">한 달을 돌아보며 개선을 진행하면서 스스로 정한 미션을 적어주세요.</p><textarea id="review-mission" maxlength="3000" placeholder="예: 모든 업무에 목표 일정을 먼저 정하고, 지연 조짐이 보이면 그 주에 공유한다"'+(canEdit?'':' disabled')+'>'+e(row?.mission||'')+'</textarea>'+(canEdit?'<div class="actions right"><button type="button" id="review-save" class="primary">개선 계획 저장</button></div>':'')+(row?.updated_at?'<p class="muted">마지막 저장: '+e(when(row.updated_at))+'</p>':'')+'</section>':'')+'</div>');
  $('#review-month').onchange=ev=>{if(/^\d{4}-\d{2}$/.test(ev.target.value)){reviewMonth=ev.target.value;render();}};
  if($('#review-target'))$('#review-target').onchange=ev=>{reviewTarget=ev.target.value;render();};
- $('#review-ai').onclick=()=>run(async()=>{if(ai&&!confirm('이미 분석한 결과가 있습니다. 다시 분석할까요?'))return;if(demo){await saveReview(target,month,{ai_summary:demoReview(tasks),ai_generated_at:new Date().toISOString()},row);}else{toast('AI가 이 달의 업무를 분석하고 있습니다. 최대 2분 정도 걸릴 수 있습니다.');const {data,error}=await client.functions.invoke('report-ai',{body:{mode:'monthly-review',month,member_id:target}});if(error||data?.error)throw Error(await readFnError(error,data));}render();toast('AI 분석을 완료했습니다.');});
+ $('#review-ai').onclick=()=>run(async()=>{if(ai&&!confirm('이미 분석한 결과가 있습니다. 다시 분석할까요?'))return;if(demo){await saveReview(target,month,{ai_summary:demoReview(tasks),ai_generated_at:new Date().toISOString()},row);}else{toast('AI가 이 달의 업무를 분석하고 있습니다. 최대 2분 정도 걸릴 수 있습니다.');const {data,error}=await invokeAI(client,{mode:'monthly-review',month,member_id:target});if(error||data?.error)throw Error(await readFnError(error,data));}render();toast('AI 분석을 완료했습니다.');});
  if($('#review-save'))$('#review-save').onclick=()=>run(async()=>{const read=(k,f)=>document.querySelector('[data-imp="'+CSS.escape(k)+'"][data-k="'+f+'"]')?.value||'';await saveReview(target,month,{improvements:collectImprovements(tasks,read),mission:$('#review-mission').value.trim()},row);render();toast('개선 계획을 저장했습니다.');});
 }
 function kpiTeamPage(){shell('<h1>팀 목표</h1><section class="panel">목표를 불러오는 중입니다…</section>');teamGoalsPage({shell,member:me,user,client,demo,run,toast,storageId:(cfg.nhostSubdomain||cfg.functionsUrl)||'demo',isActive:()=>view==='kpi-team'}).catch(err=>{if(view==='kpi-team')shell('<h1>팀 목표</h1><section class="panel"><p class="error">'+e(err.message)+'</p></section>')});}
