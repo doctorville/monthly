@@ -22,7 +22,7 @@ test('Word and PDF request the print-only view while HTML keeps the default view
 });
 test('Excel layout uses the weekly report sections: metrics, main work, 한 일 · 할 일',()=>{
  const layout=weeklyExcelLayout(fixture()),titles=layout.rows.filter(r=>r.kind==='section').map(r=>r.cells[0].value),subs=layout.rows.filter(r=>r.kind==='subsection').map(r=>r.cells[0].value);
- assert.deepEqual(titles,['1. 주요 지표','2. 금주 주요 업무','3. 한 일 · 할 일']);assert.deepEqual(subs,['1-1. 회원 및 활동성','1-2. 비학술 세미나 기획 및 운영','1-3. 포인트 지급·사용·잔여']);
+ assert.deepEqual(titles,['1. 주요 지표','2. 주요 보고 내용','3. 주요 업무','4. 주요 업무 외']);assert.deepEqual(subs,['1-1. 회원 및 활동성','1-2. 비학술 세미나 기획 및 운영','1-3. 포인트 지급·사용·잔여']);
  assert.equal(layout.title,'2026-10-05 주간 업무성과 리포트');
 });
 test('all local module imports share one cache-busting version',async()=>{
