@@ -1,8 +1,8 @@
 import {emptyMetrics,numberedMetricTitles,dayShift,numberValue,comparison} from './metrics.mjs?v=20261118-ia';
-import {weeklyStats,weeklyReportTitles,weeklyTaskRows,weeklyWorkNotes,taskDone,highlightRows,taskSummary,serviceOf} from './weekly.mjs?v=20261118-ia';
-export function weeklyExcelRows(s){const date=d=>d?new Date(d+'T00:00:00Z'):null;return {
- highlights:[['업무분야','서비스','업무내용','진행률','목표일정','금주 한 일','차주 할 일'],...highlightRows(s).map(i=>{const sum=taskSummary(s,i);return [i.project||'업무 분야 미지정',serviceOf(i),i.title+' ('+i.ownerName+')',i.progress/100,date(i.target_date),sum.done||'없음',sum.todo||'없음'];})],
- tasks:[['업무 분야','업무내용','서비스','담당자','상태','진행률','시작일','목표 일정','금주 한 일','차주 할 일'],...weeklyTaskRows(s).map(i=>[i.project||'업무 분야 미지정',i.title,i.service||'',i.ownerName,i.state,i.progress/100,date(i.start),date(i.target_date),taskDone(i)||'',String(i.next_todo||'').trim()])],
+import {weeklyStats,weeklyReportTitles,weeklyTaskRows,weeklyWorkNotes,taskDone,highlightRows,taskSummary,serviceOf,taskFlags} from './weekly.mjs?v=20261118-ia';
+export function weeklyExcelRows(s){const date=d=>d?new Date(d+'T00:00:00Z'):null,flags=i=>taskFlags(s,i).map(f=>'\n['+f.text+'] 사유: '+(f.reason||'미입력')).join('');return {
+ highlights:[['업무분야','서비스','업무내용','진행률','목표일정','금주 한 일','차주 할 일'],...highlightRows(s).map(i=>{const sum=taskSummary(s,i);return [i.project||'업무 분야 미지정',serviceOf(i),i.title+' ('+i.ownerName+')'+flags(i),i.progress/100,date(i.target_date),sum.done||'없음',sum.todo||'없음'];})],
+ tasks:[['업무 분야','업무내용','서비스','담당자','상태','진행률','시작일','목표 일정','금주 한 일','차주 할 일'],...weeklyTaskRows(s).map(i=>[i.project||'업무 분야 미지정',i.title+flags(i),i.service||'',i.ownerName,i.state,i.progress/100,date(i.start),date(i.target_date),taskDone(i)||'',String(i.next_todo||'').trim()])],
  notes:[['담당자','한 일','할 일'],...weeklyWorkNotes(s).map(n=>[n.name,n.done||'없음',n.todo||'없음'])]
 };}
 const full=[[2,14]],metricSpans=[[2,4],[5,6],[7,7],[8,14]],taskSpans=[[2,2],[3,3],[4,4],[5,5],[6,6],[7,7],[8,8],[9,9],[10,12],[13,14]],noteSpans=[[2,3],[4,8],[9,14]],highlightSpans=[[2,3],[4,4],[5,6],[7,7],[8,8],[9,11],[12,14]];
