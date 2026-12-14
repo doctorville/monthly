@@ -13,8 +13,8 @@ test('주요 업무별 금주 한 일·차주 할 일과 주요 업무 외 한 �
  assert.deepEqual([n[2].done,n[2].todo],['문의 대응','']);
 });
 test('리포트와 Excel에 취합 결과가 한 일 | 할 일로 표시된다(HTML 안전)',()=>{
- const html=weeklyBody(s),tail=html.slice(html.indexOf('3. 한 일 · 할 일'));
- assert.match(tail,/<th>담당자<\/th><th>한 일<\/th><th>할 일<\/th>/);
+ const html=weeklyBody(s),tail=html.slice(html.indexOf('4. 주요 업무 외'));
+ assert.match(tail,/<th>담당자<\/th><th>주요 업무 외 한 일<\/th><th>주요 업무 외 할 일<\/th>/);
  assert.match(tail,/\[제휴 계약\] 2곳 미팅\n\[랜딩 개편\] 시안 확정\n\[주요 업무 외\] 정기 회의 2건/);
  assert.match(tail,/&lt;b&gt;원고&lt;\/b&gt;/);
  const r=weeklyExcelRows(s);assert.deepEqual(r.notes[0],['담당자','한 일','할 일']);assert.equal(r.notes[1][2],'[제휴 계약] 계약서 초안 공유\n[세미나] 12월 일정 확정\n[주요 업무 외] 신규 입사자 교육');
