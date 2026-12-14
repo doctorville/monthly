@@ -28,9 +28,9 @@ test('weekly body includes numbered sections and escapes manually entered text',
  const s={week:'2026-10-05',created_at:'2026-10-07T00:00:00Z',author:'test',members:[],reports:[],metrics:emptyMetrics('2026-10-05')};
  s.metrics.sections[0].rows=[{label:'<script>',value:0,unit:'명'}];
  const html=weeklyBody(s);assert(!html.includes('<script>'));assert(html.includes('&lt;script&gt;'));let last=-1;
- for(const title of ['1. 주요 지표','1-1. 회원 및 활동성','1-2. 비학술 세미나','1-3. 포인트','2. 금주 주요 업무','3. 한 일 · 할 일']){const pos=html.indexOf(title);assert(pos>last,title);last=pos;}
+ for(const title of ['1. 주요 지표','1-1. 회원 및 활동성','1-2. 비학술 세미나','1-3. 포인트','2. 주요 보고 내용','3. 주요 업무','4. 주요 업무 외']){const pos=html.indexOf(title);assert(pos>last,title);last=pos;}
  for(const old of ['1. 보고서 요약','4. 금주 이슈 및 대응','5. 차주 계획','2-1. 회원'])assert(!html.includes(old),old);
- assert.equal(html.split('<h2>').length-1,3);
+ assert.equal(html.split('<h2>').length-1,4);
 });
 
 test('direct seminar response decodes Google dates, formatted counts and zero scores',async()=>{
