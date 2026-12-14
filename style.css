@@ -417,4 +417,12 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--brand);outline-o
 .wg-pick-group .muted{font-size:12.5px}
 :root[data-theme="dark"] .wg-pick-group label:hover:not(:is(.weekly-report,.rdoc) *){background:#232834}
 :root[data-theme="dark"] .wg-pick-group label:has(input:checked):not(:is(.weekly-report,.rdoc) *){background:#1E2A3D}
+/* 주간 리포트 생성: 확인이 필요한 업무(사유 입력) */
+.wg-reasons h2 .muted{font-size:13px;font-weight:500;margin-left:6px}
+.wg-reason-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:12px}
+.wg-reason-list li{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:8px}
+.wg-reason-head{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}.wg-reason-head .muted{font-size:12.5px}
+.wg-reason-list label{display:grid;gap:4px;font-size:13px;font-weight:600}.wg-reason-list label .muted{font-weight:400;font-size:12px}
+.wg-reason-list textarea{width:100%;resize:vertical}
+.wg-excluded{margin-top:12px;font-size:13px}.wg-excluded summary{cursor:pointer;color:var(--mute)}.wg-excluded ul{margin:8px 0 0;padding-left:18px}
 
