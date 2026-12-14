@@ -406,3 +406,15 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--brand);outline-o
 @media(max-width:900px){.shell>aside .grouped-navigation{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:4px;padding-bottom:4px;scrollbar-width:thin}.shell>aside .navigation-group,.shell>aside .navigation-children{display:contents}.shell>aside .navigation-group h2{display:none}.shell>aside .grouped-navigation>button,.shell>aside .navigation-children>button,.shell>aside .statistics-menu-link{flex:none;width:auto;margin:0;white-space:nowrap;box-shadow:none;text-align:center}.shell>aside nav button.active{box-shadow:none}.shell>aside{gap:10px}.me{display:none}}
 @media(max-width:900px){.shell{grid-template-columns:1fr;padding:0;gap:0}.shell>aside{position:static;height:auto;padding:12px;background:rgba(255,255,255,.7);backdrop-filter:blur(8px)}.aside-note{display:none}.me{margin-top:0}.shell>main{border-radius:0;box-shadow:none;padding:16px;min-height:auto}}
 @media print{body{background:#fff}.shell{display:block;padding:0}.shell>main{box-shadow:none;border-radius:0;padding:0}}
+/* 주간 리포트 생성: 주요 보고 내용 선택 */
+.wg-picks .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.wg-picks .toolbar h2{margin-right:auto}
+.wg-pick-group h3{font-size:14px;margin:14px 0 6px;padding-left:8px;border-left:3px solid var(--brand)}
+.wg-pick-group ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.wg-pick-group label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;cursor:pointer;font-size:14px}
+.wg-pick-group label:hover{background:var(--tint)}
+.wg-pick-group input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--brand)}
+.wg-pick-group label:has(input:checked){background:var(--brand-soft)}
+.wg-pick-group .muted{font-size:12.5px}
+:root[data-theme="dark"] .wg-pick-group label:hover:not(:is(.weekly-report,.rdoc) *){background:#232834}
+:root[data-theme="dark"] .wg-pick-group label:has(input:checked):not(:is(.weekly-report,.rdoc) *){background:#1E2A3D}
+
