@@ -15,16 +15,19 @@ export function dashboardKeys(week){const keys=['api|activity','api|activityPv',
 export function pickActivity(keys,map,week){const list=keys.map(k=>map.get(k)).filter(r=>r?.data&&(r.data.activity||r.data)?.weekly);if(!list.length)return null;const last=r=>activityLastWeek(r.data.activity||r.data);return list.find(r=>activityMetrics(r.data.activity||r.data,week).rows.length)||list.slice().sort((a,b)=>last(b).localeCompare(last(a)))[0];}
 export function databaseSummary(records,week){const summary=emptyMetrics(week),map=new Map(records.map(r=>[r.key,r]));summary.source='Dashboard_DV.datasets';summary.sections[0].note='Dashboard_DV DB 저장본 · 원본을 갱신하려면 통계 사이트에서 갱신해주세요.';summary.sections[0].platform_notes={};const notes=[],details=[];
 for(const [svc,platform] of [['dv','닥터빌'],['pv','팜빌']]){
- const pick=day=>{const w=isoWeek(day),dir=svc==='pv'?'pv/':'';for(const key of ['api|get|'+svc+'|'+JSON.stringify({week:w}),'api|get|'+svc,'file|data/'+dir+'snapshots/'+w+'.enc.json']){const row=map.get(key),payload=row?.data,snap=payload?.snap||payload;if(snap?.weekStart===day&&(snap.svc||'dv')===svc)return {snap,prev:payload?.prev,at:row.fetched_at};}return null;};
+ const pick=day=>{const w=isoWeek(day),dir=svc==='pv'?'pv/':'';for(const key of ['api|get|'+svc+'|'+JSON.stringify({week:w}),'api|get|'+svc,'file|data/'+dir+'snapshots/'+w+'.enc.json']){const row=map.get(key),payload=row?.data,snap=payload?.snap||payload;if(snap?.weekStart===day&&(snap.svc||'dv')===svc)return {snap,prev:payload?.prev,at:row.fetched_at,origin:!!row.origin};}return null;};
  const current=pick(week),previous=pick(dayShift(week,-7))?.snap||(current?.prev?.weekStart===dayShift(week,-7)?current.prev:null);
- if(current){for(const [label,k] of [['전체 회원','total'],['신규 회원','newWeek']])summary.sections[0].rows.push({label,platform,value:numberValue(current.snap.kpi?.[k]),unit:'명',previous:numberValue(previous?.kpi?.[k]??(k==='newWeek'?current.snap.kpi?.newPrevWeek:null))});summary.sections[0].platform_notes[platform]='회원 DB 저장: '+(current.at||'시각 미확인');}else summary.sections[0].platform_notes[platform]='선택한 주간의 회원 DB 저장본이 없습니다.';
+ if(current){for(const [label,k] of [['전체 회원','total'],['신규 회원','newWeek']])summary.sections[0].rows.push({label,platform,value:numberValue(current.snap.kpi?.[k]),unit:'명',previous:numberValue(previous?.kpi?.[k]??(k==='newWeek'?current.snap.kpi?.newPrevWeek:null))});summary.sections[0].platform_notes[platform]=(current.origin?'회원 원본 추출: ':'회원 DB 저장: ')+(current.at||'시각 미확인');}else summary.sections[0].platform_notes[platform]='선택한 주간의 회원 DB 저장본이 없습니다.';
  const act=pickActivity(svc==='dv'?['api|activity']:['api|activityPv','file|data/pv_activity.enc.json'],map,week);if(act){let data=act.data.activity||act.data;
- const part=activityMetrics(data,week);summary.sections[0].rows.push(...part.rows.map(r=>({...r,platform})));summary.sections[0].platform_notes[platform]+=' · 활동성 DB 저장: '+(act.fetched_at||'시각 미확인')+(part.note?' · '+part.note:'');}else summary.sections[0].platform_notes[platform]+=' · 활동성 DB 저장본 없음';
- const record=map.get(svc==='dv'?'file|data/points.enc.json':'file|data/pv_points.enc.json');const part=record?pointMetrics(record.data,week):{rows:[],note:'포인트 DB 저장본이 없습니다.'};part.platform=platform;part.rows=part.rows.map(r=>({...r,platform}));if(part.detail_headers)details.push({...part,detail_title:platform+' · '+part.detail_title});notes.push([platform,part.note+(record?' · DB 저장: '+record.fetched_at:'')]);summary.sections[2].rows.push(...part.rows);
+ const part=activityMetrics(data,week);summary.sections[0].rows.push(...part.rows.map(r=>({...r,platform})));summary.sections[0].platform_notes[platform]+=(act.origin?' · 활동성 원본 추출: ':' · 활동성 DB 저장: ')+(act.fetched_at||'시각 미확인')+(part.note?' · '+part.note:'');}else summary.sections[0].platform_notes[platform]+=' · 활동성 DB 저장본 없음';
+ const record=map.get(svc==='dv'?'file|data/points.enc.json':'file|data/pv_points.enc.json');const part=record?pointMetrics(record.data,week):{rows:[],note:'포인트 DB 저장본이 없습니다.'};part.platform=platform;part.rows=part.rows.map(r=>({...r,platform}));if(part.detail_headers)details.push({...part,detail_title:platform+' · '+part.detail_title});notes.push([platform,part.note+(record?(record.origin?' · 원본 추출: ':' · DB 저장: ')+record.fetched_at:'')]);summary.sections[2].rows.push(...part.rows);
 }
 summary.sections[2].platform_details=details;summary.sections[2].platform_notes=Object.fromEntries(notes);summary.sections[2].note='Dashboard_DV DB 저장본 · '+notes.map(([p,n])=>p+': '+n).join('\n');summary.fetched_at=new Date().toISOString();return summary;
 }
-export async function loadDatabaseMetrics(week,options={}){let rows;if(options.records)rows=options.records;else{const db=await dashboardClient();const session=await dashboardSession();if(!session)throw Error('통계 DB 계정으로 연결해주세요.');const result=await db.rpc('dashboard_datasets',{dataset_keys:dashboardKeys(week)});if(result.error)throw Error('통계 DB 조회 실패: '+result.error.message);rows=result.data||[];}let summary=databaseSummary(rows,week);if(options.packs||!options.records)try{let packs=options.packs;if(!packs){const db=await dashboardClient();const res=await Promise.all(['dv','pv'].map(svc=>db.rpc('dashboard_latest_report',{svc})));packs=res.flatMap(r=>r.error?[]:(r.data||[]));}summary=weeklyPackSummary(packs,week,summary);summary.sections[0].trends=activityTrends(packs,rows,week);}catch(err){summary.sections[0].note=(summary.sections[0].note?summary.sections[0].note+' · ':'')+'분석 리포트 조회 실패: '+err.message;}
+export async function loadDatabaseMetrics(week,options={}){let rows;if(options.records)rows=options.records;else{const db=await dashboardClient();const session=await dashboardSession();if(!session)throw Error('통계 DB 계정으로 연결해주세요.');const result=await db.rpc('dashboard_datasets',{dataset_keys:dashboardKeys(week)});if(result.error)throw Error('통계 DB 조회 실패: '+result.error.message);rows=result.data||[];}
+ let extraction=options.extraction||null;if(options.fresh&&!extraction){extraction=await refreshFromSources(week,options);}
+ if(extraction?.records?.length)rows=overlayRecords(rows,extraction.records);
+ let summary=databaseSummary(rows,week);if(extraction)summary=withExtraction(summary,extraction);if(options.packs||!options.records)try{let packs=options.packs;if(!packs){const db=await dashboardClient();const res=await Promise.all(['dv','pv'].map(svc=>db.rpc('dashboard_latest_report',{svc})));packs=res.flatMap(r=>r.error?[]:(r.data||[]));}summary=weeklyPackSummary(packs,week,summary);summary.sections[0].trends=activityTrends(packs,rows,week);}catch(err){summary.sections[0].note=(summary.sections[0].note?summary.sections[0].note+' · ':'')+'분석 리포트 조회 실패: '+err.message;}
  try{summary.sections[1]=await (options.seminar||loadSeminarMetrics)(week)}catch(err){summary.sections[1].note='세미나 조회 실패: '+err.message}return summary;}
 
 
@@ -185,3 +188,52 @@ export async function loadMonthlyDatabaseMetrics(month,options={}){
  const rows=options.seminars||seminarRowsFromTable(typeof response==='string'?parseGVizResponse(response):response);
  return monthlyDatabaseSummary(records,month,rows);
 }
+
+// ---- 원본 직접 추출 ----
+// 리포트를 생성할 때마다 통계 사이트의 원본(구글시트 Apps Script: 회원·활동성 / 포인트 갱신 서버)을 다시 읽습니다.
+// 연동 비밀번호(통계 사이트 시스템 비밀번호)는 생성할 때 사용자가 입력하며, 화면 메모리에만 두고 저장하지 않습니다.
+// 추출한 결과는 통계 DB(datasets)에도 저장해 통계 사이트·다음 리포트가 같은 최신 값을 봅니다. 실패한 항목은 통계 DB 저장본으로 대신합니다.
+export const SOURCE_DEFAULTS={sheetUrl:'https://script.google.com/macros/s/AKfycbx-jth31GknbHDm6Vw5RsWdM0_WFPpqlKCzADlKjFNb_-GtI5FzgTP6LEY9ledV_I0V/exec',pointUrl:'http://127.0.0.1:8765'};
+const sheetErrors={unauthorized:'구글시트 연동 비밀번호가 맞지 않습니다. 통계 사이트 [계정 관리 → 보안 키 설정]을 확인해주세요.',locked:'비밀번호 오류가 반복되어 10분간 구글시트 연동이 잠겼습니다.',password_not_set:'구글시트에 연동 비밀번호가 설정되지 않았습니다.',old_gs:'구글시트 Apps Script가 팜빌을 지원하지 않는 예전 버전입니다.'};
+export function lastCompletedWeek(now=new Date()){const kst=new Date(now.getTime()+9*3600e3).toISOString().slice(0,10);return dayShift(mondayOf(kst),-7);}
+function mondayOf(day){const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10);}
+async function sheetCall(fetchImpl,url,body){let j;try{const r=await fetchImpl(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});j=await r.json();}catch(err){throw Error('구글시트 응답 오류: '+(err?.message||err));}if(!j?.ok){const e=Error(sheetErrors[j?.error]||('구글시트 연동 실패: '+(j?.error||'응답 없음')));e.code=j?.error;throw e;}return j;}
+const withTimeout=(p,ms,msg)=>{let t;return Promise.race([p,new Promise((_,no)=>{t=setTimeout(()=>no(Error(msg)),ms);})]).finally(()=>clearTimeout(t));};
+export async function extractSourceRecords(week,{password,sheetUrl=SOURCE_DEFAULTS.sheetUrl,pointUrl=SOURCE_DEFAULTS.pointUrl,fetchImpl=globalThis.fetch?.bind(globalThis),now=new Date(),onProgress=()=>{},points=true}={}){
+ if(!password)throw Error('구글시트 연동 비밀번호가 없습니다.');
+ const records=[],steps=[],at=()=>new Date().toISOString(),call=body=>sheetCall(fetchImpl,sheetUrl,{password,...body});
+ const add=(key,data,source)=>records.push({key,data,fetched_at:at(),source,origin:true});
+ const step=async(name,fn)=>{onProgress(name+' 원본을 읽는 중입니다.');try{steps.push({name,ok:true,msg:(await fn())||''});}catch(err){steps.push({name,ok:false,msg:err.message});if(err.code==='unauthorized'||err.code==='locked'||err.code==='password_not_set')throw err;}};
+ const latest=lastCompletedWeek(now),iso=isoWeek(week);
+ for(const [svc,label] of [['dv','닥터빌'],['pv','팜빌']])await step(label+' 회원',async()=>{
+  const base=svc==='pv'?{svc:'pv'}:{},ok=res=>{if(svc==='pv'&&res.snap&&(res.snap.svc||'dv')!=='pv'){const e=Error(sheetErrors.old_gs);e.code='old_gs';throw e;}return res;};
+  let res=null;
+  if(week===latest){res=ok(await call({...base,action:'refresh'}));add('api|get|'+svc,res,'apps-script:refresh');}
+  if(res?.snap?.weekStart!==week){res=ok(await call({...base,action:'get',week:iso}));add('api|get|'+svc+'|'+JSON.stringify({week:iso}),res,'apps-script:get');}
+  if(res?.snap?.weekStart!==week)throw Error('원본에 '+week+' 주 회원 자료가 없습니다.');
+  return '전체 '+Number(res.snap.kpi?.total||0).toLocaleString('ko-KR')+'명 · 신규 '+Number(res.snap.kpi?.newWeek||0).toLocaleString('ko-KR')+'명';
+ });
+ await step('닥터빌 활동성',async()=>{const res=await call({action:'activity',fresh:true});if(!res.activity?.weekly)throw Error('활동성 원본 형식이 올바르지 않습니다.');add('api|activity',res,'apps-script:activity');return '~'+(activityLastWeek(res.activity)||'');});
+ await step('팜빌 활동성',async()=>{const res=await call({action:'activityPv',fresh:true});if(!res.activity?.weekly)throw Error('팜빌 활동성 원본 형식이 올바르지 않습니다.');add('api|activityPv',res,'apps-script:activityPv');return '~'+(activityLastWeek(res.activity)||'');});
+ if(points)await step('포인트',async()=>{const base=String(pointUrl||'').replace(/\/$/,'');let ping=null;try{ping=await withTimeout(fetchImpl(base+'/ping',{cache:'no-store'}).then(r=>r.json()),3000,'응답 없음');}catch{}
+  if(!ping)throw Error('포인트 갱신 서버가 꺼져 있어 통계 DB 저장본을 사용합니다(Raw 폴더 PC에서 「포인트_갱신서버_실행.bat」 실행 시 원본 추출).');
+  const res=await withTimeout(fetchImpl(base+'/refresh',{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({password})}).then(r=>r.json()),180000,'포인트 갱신이 3분 안에 끝나지 않았습니다.');
+  if(!res?.ok)throw Error(res?.error==='unauthorized'?'포인트 갱신 서버 비밀번호가 다릅니다.':'포인트 갱신 실패: '+(res?.message||res?.error||'응답 없음'));
+  if(res.data)add('file|data/points.enc.json',res.data,'point-agent');if(res.pv?.ok&&res.pv.data)add('file|data/pv_points.enc.json',res.pv.data,'point-agent');
+  return '닥터빌'+(res.pv?.ok?'·팜빌':'')+(res.data?.range?.to?' · 데이터 ~'+res.data.range.to:'');});
+ return {at:at(),records,steps};
+}
+export function overlayRecords(rows,records){const m=new Map((rows||[]).map(r=>[r.key,r]));for(const r of records||[])m.set(r.key,r);return [...m.values()];}
+export function withExtraction(summary,extraction){const ok=extraction.steps.filter(s=>s.ok),bad=extraction.steps.filter(s=>!s.ok);
+ summary.extraction={at:extraction.at,steps:extraction.steps.map(s=>({name:s.name,ok:s.ok,msg:String(s.msg||'').slice(0,300)})),...(extraction.reason?{reason:extraction.reason}:{}),...(extraction.authFailed?{authFailed:true,error:extraction.error}:{})};
+ const line=extraction.steps.length?'원본 직접 추출 '+extraction.at+' · 성공: '+(ok.map(s=>s.name).join(', ')||'없음')+(bad.length?' · 저장본 대체: '+bad.map(s=>s.name+'('+s.msg+')').join(', '):''):'원본 직접 추출 안 함 · '+(extraction.reason||'');
+ summary.source=extraction.records.length?'원본 직접 추출 + Dashboard_DV.datasets':summary.source;
+ summary.sections[0].note=line;summary.sections[2].note=line+'\n'+(summary.sections[2].note||'');return summary;}
+// 생성 흐름에서 쓰는 한 번에 처리: (사용자가 입력한) 연동 비밀번호로 원본 추출 → 통계 DB에 저장(실패해도 리포트는 진행)
+// 비밀번호는 화면이 메모리에만 들고 있다가 넘깁니다(브라우저·DB에 저장하지 않음).
+export async function refreshFromSources(week,options={}){
+ const db=await dashboardClient(),password=options.password||'',now=()=>new Date().toISOString();
+ if(!password)return {records:[],steps:[],at:now(),reason:'연동 비밀번호를 입력하지 않아 통계 DB 저장본을 사용했습니다.'};
+ let extraction;try{extraction=await extractSourceRecords(week,{...options,password});}catch(err){return {records:[],steps:[{name:'구글시트 연동',ok:false,msg:err.message}],at:now(),authFailed:['unauthorized','locked','password_not_set'].includes(err.code),error:err.message};}
+ const saved=[];for(const r of extraction.records){try{options.onProgress?.('추출 결과를 통계 DB에 저장하는 중입니다.');const res=await db.rpc('dashboard_save_datasets',{entries:[{key:r.key,data:r.data,source:r.source}]});if(!res.error)saved.push(r.key);}catch{}}
+ extraction.saved=saved;return extraction;}

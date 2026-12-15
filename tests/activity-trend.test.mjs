@@ -22,5 +22,5 @@ test('리포트·Excel에 MAU·DAU 그래프와 추이 표가 들어간다',asyn
  const html=weeklyBody({week:'2026-11-23',created_at:'2026-11-30',author:'a',members:[],reports:[],metrics});
  const sec=html.slice(html.indexOf('1-1.'),html.indexOf('1-2.'));assert.equal((sec.match(/<svg /g)||[]).length,4);assert.match(sec,/MAU 추이 \(최근 4주\)/);assert.match(sec,/DAU 추이/);assert.equal((sec.match(/flex:1 1 0;min-width:0/g)||[]).length,4);assert.ok(!html.slice(html.indexOf('1-2.')).includes('<svg '));
  const layout=weeklyExcelLayout({week:'2026-11-23',created_at:'2026-11-30',author:'a',members:[],reports:[],metrics});
- const i=layout.rows.findIndex(r=>String(r.cells[0]?.value).startsWith('MAU·DAU 추이'));assert.ok(i>0);assert.deepEqual(layout.rows[i+5].cells.slice(0,3).map(c=>c.value),['2026-11-23',10878,8349]);
+ assert.ok(layout.charts.length>=2);assert.ok(layout.charts.every(c=>c.rows===9&&c.to>=c.from));assert.match(layout.charts[0].block.title,/MAU 추이 \(최근 4주\)/);assert.match(layout.charts[1].block.title,/DAU 추이/);assert.equal(layout.charts[0].row,layout.charts[1].row);const mau=layout.charts[0].block;assert.equal(mau.weeks.at(-1),'2026-11-23');assert.equal(mau.values.at(-1),10878);
 });
