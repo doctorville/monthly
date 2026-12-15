@@ -426,3 +426,7 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--brand);outline-o
 .wg-reason-list textarea{width:100%;resize:vertical}
 .wg-excluded{margin-top:12px;font-size:13px}.wg-excluded summary{cursor:pointer;color:var(--mute)}.wg-excluded ul{margin:8px 0 0;padding-left:18px}
 
+/* 주간 리포트 생성: 지표 원본 추출 비밀번호 입력 */
+.wg-source-form{display:grid;grid-template-columns:1fr auto;gap:6px 8px;align-items:center;width:100%;margin-bottom:6px}
+.wg-source-form label{grid-column:1/-1;font-size:13px;font-weight:600}.wg-source-form label .muted{font-weight:400}
+.wg-source-form input{min-width:0}
