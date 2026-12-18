@@ -430,3 +430,11 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--brand);outline-o
 .wg-source-form{display:grid;grid-template-columns:1fr auto;gap:6px 8px;align-items:center;width:100%;margin-bottom:6px}
 .wg-source-form label{grid-column:1/-1;font-size:13px;font-weight:600}.wg-source-form label .muted{font-weight:400}
 .wg-source-form input{min-width:0}
+/* 주간 리포트 생성: 보고서 초안 편집(팜빌 협업 관리 방식) */
+.wg-draft .wd-toolbar{align-items:flex-start;gap:12px;flex-wrap:wrap}.wg-draft .wd-toolbar h2{margin:0 0 4px}
+.wd-form{display:grid;gap:14px;margin-top:12px}.wd-form label{display:grid;gap:6px;font-weight:600;font-size:13.5px}.wd-form label .muted{font-weight:400}
+.wd-form input{width:100%;font-weight:400}.wd-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:720px){.wd-two{grid-template-columns:1fr}}
+.wd-ta{width:100%;font-size:13.5px;line-height:1.65;font-weight:400;resize:vertical;font-family:inherit}.wd-hint{margin:0;font-size:12.5px;color:var(--mute)}
+.wd-sec{display:grid;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:12px}
+.wd-appendix{border-style:dashed;border-color:#F0B35A;background:rgba(240,179,90,.06)}.wd-appendix h3{margin:0}.wd-appendix summary{cursor:pointer;font-weight:600;margin:4px 0}
+.wg-pending h2{margin:0 0 4px}
