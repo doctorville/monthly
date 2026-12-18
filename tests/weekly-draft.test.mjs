@@ -8,7 +8,7 @@ const fx=()=>{const metrics=emptyMetrics('2026-12-07');metrics.sections[0].rows=
   {id:'T3',title:'이벤트 운영',project:'플랫폼 운영',service:'닥터빌',progress:90,state:'진행',target_date:'2026-12-31',week_done:'콘서트 개최',next_todo:'포인트 처리'},
   {id:'T4',title:'라이브세미나',project:'콘텐츠 신규',service:'닥터빌',progress:25,state:'진행',week_done:'기획 정리',next_todo:'화면 기획'}],
   issues:'1. 설문 개선 1) 저장 오류 개선 배포 (12.02) 2) url 접속 제한 2. 제로샵 배너 게재(12/2)',next_plan:'1. 설문 개선사항 배포 (12.9) 2. 유튜브 활성화 방안 공유'};
- return {id:'d1',week:'2026-12-07',created_at:'2026-12-15T00:48:00Z',author:'오정인',members:[{id:'a',name:'가나다'}],reports:[r1],metrics,highlights:['c1#1'],task_meta:{'c1#0':{prev_week:'2026-11-30',prev_progress:60,prev_target:'2026-12-20',stalled:true,stall_reason:'회신 지연'}}};};
+ return {id:'d1',week:'2026-12-07',created_at:'2026-12-15T00:48:00Z',author:'오정인',members:[{id:'a',name:'가나다'}],reports:[r1],metrics,highlights:[],task_meta:{'c1#0':{prev_week:'2026-11-30',prev_progress:60,prev_target:'2026-12-20',stalled:true,stall_reason:'회신 지연'}}};};
 test('주요 업무는 플랫폼별로, 그 안에서 신규·운영·AX로 나눈다',()=>{
  assert.deepEqual(['플랫폼 신규','콘텐츠 운영','AX/업무 효율화','AX/신규','기타',''].map(workClass),['신규','운영','AX','AX','기타','기타']);
  const t=tasksText(fx()),L=t.split('\n');
@@ -35,9 +35,9 @@ test('참고자료는 초안에만 있고, 저장되는 보고서·PDF·Word·Ex
  // 편집한 문구가 그대로 저장본·출력에 반영
  fin.sections[2].body='[닥터빌]\n1. 신규 (1건)\n1) 편집한 업무 제목';const html2=weeklyBody({...s,report_model:fin});assert.match(html2,/편집한 업무 제목/);assert.ok(weeklyDocModel({...s,report_model:fin}).blocks.some(b=>b.text==='1) 편집한 업무 제목'));
 });
-test('생성 화면: 초안 → 편집·미리보기 → 보고서 저장, 초안은 저장소에서 빠진다',async()=>{
+test('생성 화면: 팜빌 협업 관리 방식(목록·보기 → + 보고서 생성 → 초안 편집·미리보기 → 저장), 초안은 저장소에서 빠진다',async()=>{
  const app=await readFile(new URL('../app.js',import.meta.url),'utf8'),portalSrc=await readFile(new URL('../build.mjs',import.meta.url),'utf8');
- assert.match(app,/>보고서 초안 만들기<\/button>/);assert.match(app,/id="wd-save" class="primary">보고서 저장/);assert.match(app,/id="wd-toggle"/);assert.match(app,/id="wd-regen">초안 다시 만들기/);
+ assert.match(app,/id="pv-new"[^>]*>\+ 보고서 생성<\/button>/);assert.match(app,/>초안 만들기<\/button>/);assert.match(app,/id="wd-save" class="btn primary">'\+\(isNew\?'보고서 저장':'저장'\)/);assert.match(app,/id="wd-toggle"/);assert.match(app,/id="wd-regen"[^>]*>초안 다시 만들기/);assert.match(app,/id="wd-addsec">\+ 섹션 추가/);
  assert.match(app,/details:\{report_model:model,draft:false\}/);assert.match(app,/function splitDrafts\(list\)\{draftDocs=list\.filter\(d=>d\.snapshot\?\.draft===true\);return list\.filter\(d=>d\.snapshot\?\.draft!==true\);\}/);
  for(const m of ['weekly-draft.mjs','report-text.mjs'])assert.ok(portalSrc.includes("'"+m+"'"),m);
 });
