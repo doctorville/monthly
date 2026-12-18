@@ -6,8 +6,10 @@
 //  columns{cols:[{title,blocks:[...]}]}  (닥터빌·팜빌 나란히) · chart{title,weeks,values,color}
 import {emptyMetrics,numberedMetricTitles,dayShift,metricRows,trendChartSVG} from './metrics.mjs?v=20261118-ia';
 import {weeklyStats,weeklyReportTitles,weeklyTaskRows,weeklyWorkNotes,highlightRows,taskSummary,serviceOf,taskFlags} from './weekly.mjs?v=20261118-ia';
+import {parseReportText} from './report-text.mjs?v=20261118-ia';
 
 const flagsOf=(s,i)=>taskFlags(s,i).map(f=>({kind:f.kind,text:f.text,reason:f.reason||''}));
+export const blockText=b=>b.t==='box'?[b.title,...b.lines].join('\n'):b.text||'';
 export const cellText=c=>typeof c==='string'?c:[...(c.lines||[]).map(l=>l.text),...(c.flags||[]).map(f=>f.text+'\n사유: '+(f.reason||'미입력'))].join('\n');
 
 function metricDetails(part,platform){
@@ -33,7 +35,15 @@ function metricBlocks(s,includeMetadata){
  return out;
 }
 const stateText=i=>i.state||'';
+// 초안 방식으로 저장한 보고서(report_model) → 블록. box{title,lines} · p{style:work|sub|label|item|bul|note|plain,text}
+const textStyle={work:'work',sub:'work',label:'label',item:'item',num:'item',bul:'bul',note:'note',p:'plain'};
+export function textBlocks(text){return parseReportText(text).filter(l=>l.k!=='gap').map(l=>l.k==='cat'?{t:'h3',text:l.t}:l.k==='goal'?{t:'h4',text:l.t}:{t:'p',style:textStyle[l.k]||'plain',text:l.t});}
+function reportModelBlocks(s,m,includeMetadata){const blocks=[{t:'hero',eyebrow:'DOCTORVILLE · WEEKLY REPORT',title:m.title||'주간 업무성과 보고',meta:m.dateLine||''}];if(m.metaLine)blocks.push({t:'muted',text:m.metaLine});
+ const sum=(m.summary||[]).filter(x=>String(x).trim());if(sum.length)blocks.push({t:'box',title:'■ 보고요약',lines:sum.map((x,i)=>(i+1)+'. '+x)});
+ for(const x of m.sections||[]){if(x.key==='metrics')blocks.push(...metricBlocks(s,includeMetadata));else blocks.push({t:'h2',text:x.title});blocks.push(...textBlocks(x.body));}
+ return {title:m.title||s.week+' 주간 업무성과 보고',blocks};}
 export function weeklyDocModel(s,{includeMetadata=false}={}){
+ if(s.report_model)return reportModelBlocks(s,s.report_model,includeMetadata);
  const stats=weeklyStats(s),blocks=[];
  blocks.push({t:'hero',eyebrow:'DOCTORVILLE · WEEKLY REPORT',title:'주간 업무성과 리포트',meta:'생성: '+new Date(s.created_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' · 작성: '+(s.author||'')});
  blocks.push({t:'period',text:s.week+' ~ '+dayShift(s.week,6)},{t:'muted',text:'주간 보고 제출 마감: '+dayShift(s.week,4)+' 금요일'});
