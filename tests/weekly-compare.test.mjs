@@ -36,9 +36,17 @@ test('제외 업무는 리포트 업무 목록·통계에서 빠지고, 사유�
  assert.deepEqual(taskFlags({},{key:'c1#1'}),[]);
  const x=weeklyExcelRows(s);assert.ok(x.tasks.some(r=>/\[진척 정체 · 전주\(2026-11-30\)와 같은 60%\] 사유: 협력사 회신 <지연>/.test(r[1])));assert.ok(!x.tasks.some(r=>/끝난 업무/.test(r[1])));
 });
-test('생성 화면: 사유 입력 칸, 생성 직후 선택·사유를 리포트에 저장(attach_report_details)',async()=>{
+test('주간 업무 작성: 진척이 같거나 줄거나 목표일정이 바뀌면 사유 필수, 사유는 리포트에 표시',async()=>{
+ const {reasonNeeds}=await import('../weekly.mjs');
+ assert.deepEqual(reasonNeeds(null,{progress:10}),{progress:false,date:false});
+ assert.equal(reasonNeeds({progress:60},{progress:60}).progress,true,'같음');assert.equal(reasonNeeds({progress:60},{progress:40}).progress,true,'감소');assert.equal(reasonNeeds({progress:60},{progress:65}).progress,false,'증가');
+ assert.equal(reasonNeeds({progress:100},{progress:100}).progress,false,'둘 다 100%는 제외');assert.equal(reasonNeeds({progress:100},{progress:90}).progress,true,'100%에서 감소');
+ assert.equal(reasonNeeds({progress:10,target_date:'2026-12-10'},{progress:20,target_date:'2026-12-24'}).date,true);assert.equal(reasonNeeds({progress:10,target_date:''},{progress:20,target_date:'2026-12-24'}).date,false,'처음 정한 일정');
+ const down=taskComparisons([{...prev,items:[{id:'D',progress:60,target_date:'2026-12-10'}]},{...cur,items:[{id:'D',progress:40,target_date:'2026-12-20',progress_reason:'범위 재산정',date_reason:'요구사항 추가'}]}],[{...cur,items:[{id:'D',progress:40,target_date:'2026-12-20',progress_reason:'범위 재산정',date_reason:'요구사항 추가'}]}]);
+ assert.deepEqual(down['c1#0'],{prev_week:'2026-11-30',prev_progress:60,prev_target:'2026-12-10',stalled:true,stall_reason:'범위 재산정',date_changed:true,date_reason:'요구사항 추가'});
+ assert.deepEqual(taskFlags({task_meta:down},{key:'c1#0',progress:40,target_date:'2026-12-20'}).map(f=>f.text),['진척 감소 · 전주(2026-11-30) 60% → 40%','목표일정 변경 · 2026-12-10 → 2026-12-20']);
  const app=await readFile(new URL('../app.js',import.meta.url),'utf8');
- assert.match(app,/data-field="stall_reason"/);assert.match(app,/data-field="date_reason"/);assert.match(app,/진행하지 못한 사유/);assert.match(app,/목표일정 변경 사유/);
- assert.match(app,/client\.rpc\('attach_report_details',\{document_id:d\.id,details:\{highlights:snapshot\.highlights\|\|\[\],task_meta:snapshot\.task_meta\|\|\{\},draft:true\}\}\)/);
- assert.match(app,/s\.task_meta=weekMeta\(s\.reports,week\)/);
+ assert.match(app,/data-field="progress_reason"/);assert.match(app,/data-field="date_reason"/);assert.match(app,/const miss=missingReason\(formItems\);if\(miss\)throw/);
+ assert.ok(!/data-pick=|data-reason=|reasonsPanelHTML|picksPanelHTML/.test(app),'생성 화면의 사유 입력란·보고 업무 선택은 삭제');
+ assert.match(app,/s\.task_meta=weekMeta\(s\.reports\);s\.highlights=\[\];/);
 });

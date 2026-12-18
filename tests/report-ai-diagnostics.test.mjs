@@ -21,7 +21,7 @@ test('summary call handles gateway errors and returns saved summaries',async()=>
 });
 test('generation page uses saved snapshot and exposes retry; failures remain visible',async()=>{
  const app=await readFile(new URL('../app.js',import.meta.url),'utf8');
- assert.ok(app.includes('weeklyBody(doc&&!changed?doc.snapshot:draft)'));
+ assert.ok(app.includes("<div class=\"rpaper\"><div class=\"rdoc\">'+weeklyBody(d.snapshot)+'</div></div>"),'생성 화면은 저장된 보고서 스냅샷을 그대로 보여준다');
  assert.ok(app.includes('>요약 생성</button>'));
  assert.ok(app.includes('reportAINotice=err.message;render();throw err'));
 });

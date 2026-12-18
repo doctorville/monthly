@@ -13,14 +13,17 @@ export function weeklySnapshot(reports,members,week,author){
 //  excluded: 전주도 100%, 이번 주도 100% → 리포트에서 제외
 //  stalled : 100% 미만인데 전주와 진행률이 같음 → 진행하지 못한 사유 입력
 //  date_changed: 전주에 정한 목표일정이 바뀜 → 변경 사유 입력
+// 전주 대비 사유가 필요한 변화: 진척이 같거나 줄어듦(둘 다 100%는 제외) · 정해 둔 목표일정 변경
+export function reasonNeeds(old,i){if(!old)return {progress:false,date:false};const cur=Number(i.progress)||0,was=Number(old.progress)||0,curDate=String(i.target_date||''),wasDate=String(old.target_date||'');if(was>=100&&cur>=100)return {progress:false,date:false,excluded:true,was,wasDate};return {progress:cur<=was,date:!!wasDate&&curDate!==wasDate,was,wasDate};}
+// 같은 팀원의 직전 제출 보고(기준 주간 이전)
+export function previousReport(allReports,userId,weekStart){return (allReports||[]).filter(p=>p.user_id===userId&&p.status==='submitted'&&p.week_start<weekStart).sort((a,b)=>b.week_start.localeCompare(a.week_start)||String(b.updated_at||'').localeCompare(String(a.updated_at||'')))[0]||null;}
 export function taskComparisons(allReports,selected){
- const meta={};
+ const meta={},clip=v=>String(v||'').trim().slice(0,1000);
  for(const r of selected||[]){
-  const prev=(allReports||[]).filter(p=>p.user_id===r.user_id&&p.status==='submitted'&&p.week_start<r.week_start).sort((a,b)=>b.week_start.localeCompare(a.week_start)||String(b.updated_at||'').localeCompare(String(a.updated_at||'')))[0];
+  const prev=previousReport(allReports,r.user_id,r.week_start);
   (r.items||[]).forEach((i,n)=>{const old=i.id?(prev?.items||[]).find(x=>x.id===i.id):null;if(!old)return;
-   const cur=Number(i.progress)||0,was=Number(old.progress)||0,curDate=String(i.target_date||''),wasDate=String(old.target_date||'');
-   const m={prev_week:prev.week_start,prev_progress:was,prev_target:wasDate};
-   if(was>=100&&cur>=100)m.excluded=true;else{if(cur<100&&cur===was)m.stalled=true;if(wasDate&&curDate!==wasDate)m.date_changed=true;}
+   const need=reasonNeeds(old,i),m={prev_week:prev.week_start,prev_progress:need.was,prev_target:need.wasDate};
+   if(need.excluded)m.excluded=true;else{if(need.progress){m.stalled=true;if(clip(i.progress_reason))m.stall_reason=clip(i.progress_reason);}if(need.date){m.date_changed=true;if(clip(i.date_reason))m.date_reason=clip(i.date_reason);}}
    if(m.excluded||m.stalled||m.date_changed)meta[String(r.id)+'#'+n]=m;});
  }
  return meta;
@@ -29,7 +32,7 @@ export function taskComparisons(allReports,selected){
 export function withReasons(meta,reasons={}){const out={};for(const [k,m] of Object.entries(meta||{})){const r=reasons[k]||{},clip=v=>String(v||'').trim().slice(0,1000);out[k]={...m,...(m.stalled?{stall_reason:clip(r.stall_reason)}:{}),...(m.date_changed?{date_reason:clip(r.date_reason)}:{})};}return out;}
 const metaOf=(s,key)=>s?.task_meta?.[key]||null;
 export function taskFlags(s,row){const m=metaOf(s,row.key);if(!m)return [];const out=[];
- if(m.stalled)out.push({kind:'stall',text:'진척 정체 · 전주('+m.prev_week+')와 같은 '+m.prev_progress+'%',reason:m.stall_reason||''});
+ if(m.stalled)out.push({kind:'stall',text:(Number(row.progress)<Number(m.prev_progress)?'진척 감소 · 전주('+m.prev_week+') '+m.prev_progress+'% → '+(Number(row.progress)||0)+'%':'진척 정체 · 전주('+m.prev_week+')와 같은 '+m.prev_progress+'%'),reason:m.stall_reason||''});
  if(m.date_changed)out.push({kind:'date',text:'목표일정 변경 · '+(m.prev_target||'미정')+' → '+(row.target_date||'미정'),reason:m.date_reason||''});
  return out;}
 export function groupedNotes(reports,field){
@@ -71,12 +74,34 @@ export function taskSummary(s,row){const ai=(s.ai_summary?.tasks||[]).find(t=>t.
 // 한 일 · 할 일: 담당자별로 주요 업무마다 입력한 금주 한 일·차주 할 일([업무명])과 주요 업무 외 한 일·할 일([주요 업무 외])을 모두 모음
 export function weeklyWorkNotes(s){const person=id=>s.members.find(m=>m.id===id)||{name:'알 수 없는 팀원',team:''};return s.reports.map(r=>{const items=r.items||[],tag=i=>'['+(String(i.title||'').trim()||'업무')+'] ',extra=v=>String(v||'').trim(),pick=f=>items.filter(i=>extra(i[f])).map(i=>tag(i)+extra(i[f]));const doneItems=pick('week_done'),todoItems=pick('next_todo'),issues=extra(r.issues),plan=extra(r.next_plan);const join=(list,other)=>list.length?[...list,...(other?['[주요 업무 외] '+other]:[])].join('\n'):other;return {name:person(r.user_id).name,team:person(r.user_id).team||'',done:join(doneItems,issues),todo:join(todoItems,plan)};}).filter(x=>x.done||x.todo).sort((a,b)=>a.name.localeCompare(b.name,'ko'));}
 // 초안 방식으로 만든 보고서(report_model): 보고요약 상자 · 섹션 본문 표기 · 1. 주요 지표는 원본 수치(닥터빌·팜빌 나란히). 참고자료는 초안(draft)에서만 표시
-const draftStyles='.weekly-report .rd-meta{margin:2px 0;color:#E8EAFF;font-size:13px}.weekly-report .rd-box{margin:18px 0 6px;padding:14px 18px;border:1.5px solid #626EE6;border-radius:10px;background:#F7F8FF}.weekly-report .rd-boxh{margin:0 0 6px;font-weight:800;color:#2729D9}.weekly-report .rd-sum{margin:3px 0;line-height:1.65}.weekly-report .report-appendix{margin-top:28px;padding:16px;border:1.5px dashed #F0B35A;border-radius:10px;background:#FFFBF3}.weekly-report .report-appendix h2 small{font-size:12px;font-weight:600;color:#9A5B00;margin-left:8px}.weekly-report .rd-th{margin:14px 0 6px;font-weight:700}'+reportTextStyles;
+// 팜빌 협업 관리 보고서 양식: 가운데 제목 · 오른쪽 보고일/기간 줄 · 회색 보고요약 상자 · 회색 머리글 표
+const pvDocStyles='.weekly-report.pv-doc{font-family:"Malgun Gothic","맑은 고딕","Pretendard Variable",Pretendard,sans-serif;font-size:14.5px;line-height:1.7;color:#111;background:#fff}'
+ +'.pv-doc .rd-title{text-align:center;font-size:19px;font-weight:700;margin:0 0 18px;letter-spacing:-.01em;word-break:keep-all;color:#111;white-space:normal}'
+ +'.pv-doc .rd-meta{text-align:right;font-weight:700;margin:0;font-size:14px;color:#111;white-space:normal}'
+ +'.pv-doc .rd-box{background:#EDEDED;border:1px solid #9a9a9a;padding:12px 16px;margin:18px 0 8px}'
+ +'.pv-doc .rd-boxh{font-weight:700;margin:0 0 6px;color:#111}.pv-doc .rd-sum{margin:0 0 6px;padding-left:1.4em;text-indent:-1.4em;word-break:break-word;white-space:normal}'
+ +'.pv-doc .report-section{border:0;border-radius:0;padding:0;margin:0;background:none}'
+ +'.weekly-report.pv-doc h2,.weekly-report.pv-doc .report-section h2{font-size:15.5px;font-weight:700;color:#111;margin:24px 0 8px;padding:0;border:0;letter-spacing:0}'
+ +'.weekly-report.pv-doc h3{font-size:14px;font-weight:700;color:#13213b}'
+ +'@container (max-width:880px){.weekly-report.pv-doc .metric-platforms{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}@container (max-width:560px){.weekly-report.pv-doc .metric-platforms{grid-template-columns:1fr}}'
+ +'.weekly-report.pv-doc .metric-platform table{font-size:12px}.weekly-report.pv-doc .metric-platform th,.weekly-report.pv-doc .metric-platform td{padding:6px 5px}.weekly-report.pv-doc .metric-platform td *{white-space:normal;word-break:keep-all;display:inline-block;max-width:100%}'
+ +'.pv-doc .rd-th{font-weight:700;margin:14px 0 6px}'
+ +'.pv-doc th,.pv-doc td{border:1px solid #808080;color:#111}.pv-doc th{background:#EDEDED;font-weight:700;text-align:center}'
+ +'.pv-doc .rb-gap{height:6px}.pv-doc .rb-cat{font-weight:700;margin:12px 0 4px;color:#13213b;font-size:inherit}.pv-doc .rb-goal{font-weight:700;margin:6px 0 3px;padding-left:.6em;font-size:inherit;color:#111}'
+ +'.pv-doc .rb-work{font-weight:700;margin:4px 0 2px;padding-left:1.6em;color:#111}.pv-doc .rb-sub{font-weight:700;margin:10px 0 4px;padding-left:0;color:#111}'
+ +'.pv-doc .rb-label{font-weight:700;color:#1F4E8C;margin:2px 0 1px;padding-left:2.6em;font-size:inherit}'
+ +'.pv-doc .rb-item{margin:0 0 2px;padding-left:4.6em;text-indent:-1.6em;word-break:break-word;line-height:1.7}.pv-doc .rb-num{margin:0 0 4px;padding-left:2.2em;text-indent:-1.2em;line-height:1.7}'
+ +'.pv-doc .rb-bul{margin:0 0 3px;padding-left:5.6em;text-indent:-.8em;line-height:1.7}.pv-doc .rb-bul:before{content:"· ";position:static}'
+ +'.pv-doc .rb-note{margin:0 0 4px;padding-left:2.6em;font-size:12.5px;color:#555}.pv-doc .rb-p{margin:0 0 4px;padding-left:1em;word-break:break-word}'
+ +'.pv-doc .rd-draftnote{font-weight:400;font-size:12px;color:#9A5B00;margin-left:8px}'
+ +'@media print{.pv-doc .rd-box{-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
+// 섹션 제목의 번호("1. 주요 지표" → 1)로 지표 소제목 번호(1-1, 1-2 …)를 맞춥니다.
+export const sectionNumber=title=>(/^\s*(\d+)\s*\./.exec(String(title||''))||[])[1]||'';
 export function reportModelBody(s,m,{draft=false,includeMetricMetadata=true}={}){
  const sum=(m.summary||[]).filter(x=>String(x).trim());
- const sec=(m.sections||[]).map(x=>x.key==='metrics'?metricsBody(s,{includeMetadata:includeMetricMetadata,number:'1'})+(String(x.body||'').trim()?'<section class="report-section">'+reportTextHTML(x.body,e)+'</section>':''):'<section class="report-section"><h2>'+e(x.title)+'</h2>'+reportTextHTML(x.body,e)+'</section>').join('');
- const app=draft&&(m.appendix||[]).length?'<section class="report-section report-appendix"><h2>■ 참고자료<small>초안 전용 · 저장되는 보고서에는 포함되지 않습니다</small></h2>'+m.appendix.map((t,i)=>'<p class="rd-th">'+(i+1)+'. '+e(t.title)+'</p><div class="table-wrap"><table><thead><tr>'+t.head.map(h=>'<th>'+e(h)+'</th>').join('')+'</tr></thead><tbody>'+(t.rows.length?t.rows.map(r=>'<tr>'+r.map(c=>'<td class="detail">'+e(c)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+t.head.length+'">자료 없음</td></tr>')+'</tbody></table></div>').join('')+'</section>':'';
- return '<style>'+reportStyles+weeklyExtraStyles+draftStyles+'</style><article class="weekly-report"><div class="report-hero"><p class="report-eyebrow">DOCTORVILLE · WEEKLY REPORT'+(draft?' · 초안':'')+'</p><h1>'+e(m.title||'주간 업무성과 보고')+'</h1><p class="rd-meta">'+e(m.dateLine||'')+'</p><p class="rd-meta">'+e(m.metaLine||'')+'</p></div>'+(sum.length?'<div class="rd-box"><p class="rd-boxh">■ 보고요약</p>'+sum.map((x,i)=>'<p class="rd-sum">'+(i+1)+'. '+e(x)+'</p>').join('')+'</div>':'')+sec+app+'</article>';
+ const sec=(m.sections||[]).map(x=>x.key==='metrics'?metricsBody(s,{includeMetadata:includeMetricMetadata,number:sectionNumber(x.title)})+(String(x.body||'').trim()?'<section class="report-section">'+reportTextHTML(x.body,e)+'</section>':''):'<section class="report-section"><h2>'+e(x.title)+'</h2>'+reportTextHTML(x.body,e)+'</section>').join('');
+ const app=draft&&(m.appendix||[]).length?'<section class="report-section report-appendix"><h2>■ 참고자료<span class="rd-draftnote">초안 전용 · 저장되는 보고서에는 포함되지 않습니다</span></h2>'+m.appendix.map((t,i)=>'<p class="rd-th">'+(i+1)+'. '+e(t.title)+'</p><div class="table-wrap"><table><thead><tr>'+t.head.map(h=>'<th>'+e(h)+'</th>').join('')+'</tr></thead><tbody>'+(t.rows.length?t.rows.map(r=>'<tr>'+r.map(c=>'<td class="detail">'+e(c)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+t.head.length+'">자료 없음</td></tr>')+'</tbody></table></div>').join('')+'</section>':'';
+ return '<style>'+reportStyles+weeklyExtraStyles+reportTextStyles+pvDocStyles+'</style><article class="weekly-report pv-doc"><h1 class="rd-title">'+e(m.title||'주간 업무성과 보고')+'</h1>'+(m.dateLine?'<p class="rd-meta">'+e(m.dateLine)+'</p>':'')+(m.metaLine?'<p class="rd-meta">'+e(m.metaLine)+'</p>':'')+(sum.length?'<div class="rd-box"><p class="rd-boxh">■ 보고요약</p>'+sum.map((x,i)=>'<p class="rd-sum">'+(i+1)+'. '+e(x)+'</p>').join('')+'</div>':'')+sec+app+'</article>';
 }
 export function weeklyBody(s,{includeMetricMetadata=true,model=null,draft=false}={}){
  if(model||s.report_model)return reportModelBody(s,model||s.report_model,{draft,includeMetricMetadata});

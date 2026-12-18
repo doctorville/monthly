@@ -9,16 +9,16 @@ import {weeklyStats,weeklyReportTitles,weeklyTaskRows,weeklyWorkNotes,highlightR
 import {parseReportText} from './report-text.mjs?v=20261118-ia';
 
 const flagsOf=(s,i)=>taskFlags(s,i).map(f=>({kind:f.kind,text:f.text,reason:f.reason||''}));
-export const blockText=b=>b.t==='box'?[b.title,...b.lines].join('\n'):b.text||'';
+export const blockText=b=>b.t==='doctitle'||b.t==='right'?b.text:b.t==='box'?[b.title,...b.lines].join('\n'):b.text||'';
 export const cellText=c=>typeof c==='string'?c:[...(c.lines||[]).map(l=>l.text),...(c.flags||[]).map(f=>f.text+'\n사유: '+(f.reason||'미입력'))].join('\n');
 
 function metricDetails(part,platform){
  const list=part.platform_details?part.platform_details.filter(p=>p.platform===platform):(part.platform||'닥터빌')===platform?[part]:[];
  return list.filter(p=>p.detail_headers).flatMap(p=>[{t:'h5',text:p.detail_title||'상세'},{t:'table',kind:'detail',widths:p.detail_headers.map(()=>100/p.detail_headers.length),head:p.detail_headers.map(String),rows:(p.detail_rows||[]).map(r=>p.detail_headers.map((_,i)=>String(r[i]??''))),empty:'해당 기간 상세 자료 없음'}]);
 }
-function metricBlocks(s,includeMetadata){
- const summary=s.metrics||emptyMetrics(s.week),out=[{t:'h2',text:weeklyReportTitles[0]}];
- numberedMetricTitles('1').forEach((title,i)=>{
+function metricBlocks(s,includeMetadata,num='1'){
+ const summary=s.metrics||emptyMetrics(s.week),out=[{t:'h2',text:num?num+'. 주요 지표':'주요 지표'}];
+ numberedMetricTitles(num).forEach((title,i)=>{
   const part=summary.sections?.[i]||{};
   out.push({t:'h3',text:title},{t:'muted',text:'집계 기간: '+(part.period||s.week+' ~ '+dayShift(s.week,6))});
   out.push({t:'columns',cols:['닥터빌','팜빌'].map(platform=>{
@@ -38,9 +38,9 @@ const stateText=i=>i.state||'';
 // 초안 방식으로 저장한 보고서(report_model) → 블록. box{title,lines} · p{style:work|sub|label|item|bul|note|plain,text}
 const textStyle={work:'work',sub:'work',label:'label',item:'item',num:'item',bul:'bul',note:'note',p:'plain'};
 export function textBlocks(text){return parseReportText(text).filter(l=>l.k!=='gap').map(l=>l.k==='cat'?{t:'h3',text:l.t}:l.k==='goal'?{t:'h4',text:l.t}:{t:'p',style:textStyle[l.k]||'plain',text:l.t});}
-function reportModelBlocks(s,m,includeMetadata){const blocks=[{t:'hero',eyebrow:'DOCTORVILLE · WEEKLY REPORT',title:m.title||'주간 업무성과 보고',meta:m.dateLine||''}];if(m.metaLine)blocks.push({t:'muted',text:m.metaLine});
+function reportModelBlocks(s,m,includeMetadata){const blocks=[{t:'doctitle',text:m.title||'주간 업무성과 보고'}];if(m.dateLine)blocks.push({t:'right',text:m.dateLine});if(m.metaLine)blocks.push({t:'right',text:m.metaLine});
  const sum=(m.summary||[]).filter(x=>String(x).trim());if(sum.length)blocks.push({t:'box',title:'■ 보고요약',lines:sum.map((x,i)=>(i+1)+'. '+x)});
- for(const x of m.sections||[]){if(x.key==='metrics')blocks.push(...metricBlocks(s,includeMetadata));else blocks.push({t:'h2',text:x.title});blocks.push(...textBlocks(x.body));}
+ for(const x of m.sections||[]){if(x.key==='metrics')blocks.push(...metricBlocks(s,includeMetadata,(/^\s*(\d+)\s*\./.exec(String(x.title||''))||[])[1]||''));else blocks.push({t:'h2',text:x.title});blocks.push(...textBlocks(x.body));}
  return {title:m.title||s.week+' 주간 업무성과 보고',blocks};}
 export function weeklyDocModel(s,{includeMetadata=false}={}){
  if(s.report_model)return reportModelBlocks(s,s.report_model,includeMetadata);
