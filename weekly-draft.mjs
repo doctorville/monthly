@@ -1,8 +1,8 @@
 // 주간 업무성과 보고서 초안 — 팜빌 협업 관리 보고서 초안 방식
 // 생성 → 초안(편집·미리보기) → 보고서 저장. 참고자료(appendix)는 초안에만 있고 저장되는 보고서에서는 빠집니다.
-// 구성: ■ 보고요약 · 1. 주요 지표(닥터빌·팜빌 나란히, 원본 수치 자동) · 2. 주요 보고 내용 · 3. 주요 업무(플랫폼 → 신규·운영·AX) · 4. 주요 업무 외(항목별 한 일·할 일)
+// 구성: ■ 보고요약 · 1. 주요 지표(닥터빌·팜빌 나란히, 원본 수치 자동) · 2. 주요 보고 내용(완료·일정/진척 변동 업무 자동) · 3. 주요 업무(플랫폼 → 신규·운영·AX) · 4. 주요 업무 외(항목별 한 일·할 일)
 import {dayShift} from './metrics.mjs?v=20261118-ia';
-import {weeklyStats,weeklyTaskRows,highlightRows,taskSummary,serviceOf,serviceOrder,taskFlags,weeklyReportTitles,weeklyOverview} from './weekly.mjs?v=20261118-ia';
+import {weeklyStats,weeklyTaskRows,taskSummary,serviceOf,serviceOrder,taskFlags,weeklyReportTitles,weeklyOverview} from './weekly.mjs?v=20261118-ia';
 
 export const workClasses=['신규','운영','AX','기타'];
 // 업무 분야(예: 플랫폼 신규, 콘텐츠 운영, AX/업무 효율화) → 신규·운영·AX
@@ -23,8 +23,13 @@ function taskLines(s,i,n,{withPlatform=false}={}){
  if(todo.length)out.push('할 일',...numbered(todo));
  return out;
 }
-// 2. 주요 보고 내용: 생성 화면에서 고른 업무(닥터빌 → 팜빌 순)
-export function highlightText(s){const picked=highlightRows(s);if(!picked.length)return '선택한 주요 보고 내용 없음';return picked.flatMap((i,n)=>[...(n?['']:[]),...taskLines(s,i,n+1,{withPlatform:true})]).join('\n');}
+// 2. 주요 보고 내용(자동): 1) 이번 주 완료 업무 · 2) 일정·진척 변동 업무(사유는 팀원이 주간 업무 작성 때 입력). 초안에서 자유롭게 고칩니다.
+const byPlatform=list=>[...list].sort((a,b)=>platformRank(serviceOf(a))-platformRank(serviceOf(b))||serviceOf(a).localeCompare(serviceOf(b),'ko')||a.ownerName.localeCompare(b.ownerName,'ko'));
+export function highlightText(s){const rows=weeklyTaskRows(s),done=byPlatform(rows.filter(i=>i.state==='완료'||Number(i.progress)>=100)),moved=byPlatform(rows.filter(i=>taskFlags(s,i).length));
+ if(!done.length&&!moved.length)return '이번 주 완료 업무와 일정·진척 변동 업무가 없음';const L=[];
+ if(done.length){L.push('1) 완료 업무 ('+done.length+'건)',...done.map((i,n)=>'('+(n+1)+') ['+serviceOf(i)+'] '+i.title+' ('+i.ownerName+(i.target_date?' · 목표 '+dot(i.target_date):'')+')'));}
+ if(moved.length){if(L.length)L.push('');L.push((done.length?'2':'1')+') 일정·진척 변동 업무 ('+moved.length+'건)');moved.forEach((i,n)=>{L.push('('+(n+1)+') ['+serviceOf(i)+'] '+i.title+' ('+i.ownerName+' · '+(i.state||'진행')+' '+(i.progress??0)+'%)');for(const f of taskFlags(s,i))L.push('- '+f.text+' — 사유: '+(f.reason||'미입력'));});}
+ return L.join('\n');}
 // 3. 주요 업무: [플랫폼] → 1. 신규 / 2. 운영 / 3. AX → 1) 업무
 export function tasksText(s){const rows=weeklyTaskRows(s);if(!rows.length)return '입력된 주요 업무 없음';const L=[];
  for(const p of platformsOf(rows)){const inP=rows.filter(i=>serviceOf(i)===p);if(L.length)L.push('');L.push('['+p+']');let c=0;
@@ -45,13 +50,13 @@ export function notesText(s){const who=ids=>[...new Set((ids||[]).map(id=>s.repo
  for(const r of [...s.reports].sort((a,b)=>person(a.user_id).localeCompare(person(b.user_id),'ko'))){const done=splitItems(r.issues),todo=splitItems(r.next_plan);if(!done.length&&!todo.length)continue;if(L.length)L.push('');L.push(++n+') '+person(r.user_id));if(done.length)L.push('한 일',...numbered(done));if(todo.length)L.push('할 일',...numbered(todo));}
  return L.length?L.join('\n'):'작성된 주요 업무 외 내용 없음';}
 function summaryLines(s){const ov=weeklyOverview(s);if(ov.status==='ready'&&ov.rows.length)return ov.rows.flatMap(r=>r.text.split('\n')).map(x=>x.trim()).filter(Boolean).slice(0,9);
- const st=weeklyStats(s),rows=weeklyTaskRows(s),picked=highlightRows(s),flags=rows.flatMap(i=>taskFlags(s,i)),L=[];
+ const st=weeklyStats(s),rows=weeklyTaskRows(s),flags=rows.flatMap(i=>taskFlags(s,i)),L=[];
  L.push('보고 기간('+dot(s.week)+' ~ '+dot(dayShift(s.week,6))+') 보고 인원 '+st.people+'명'+(st.members?'/'+st.members+'명':'')+', 주요 업무 '+st.items+'건(완료 '+st.done+', 진행 '+st.doing+', 보류 '+st.hold+')임');
  const byP=platformsOf(rows).map(p=>p+' '+rows.filter(i=>serviceOf(i)===p).length+'건');if(byP.length>1)L.push('플랫폼별 주요 업무는 '+byP.join(', ')+'임');
- if(picked.length)L.push('주요 보고 내용은 '+picked.slice(0,3).map(i=>i.title).join(', ')+(picked.length>3?' 외 '+(picked.length-3)+'건':'')+'임');
- const stall=flags.filter(f=>f.kind==='stall').length,date=flags.filter(f=>f.kind==='date').length;if(stall||date)L.push('진척 정체 '+stall+'건, 목표일정 변경 '+date+'건은 사유를 함께 기재함');
+ const done=rows.filter(i=>i.state==='완료'||Number(i.progress)>=100);if(done.length)L.push('완료 업무는 '+done.slice(0,3).map(i=>i.title).join(', ')+(done.length>3?' 외 '+(done.length-3)+'건':'')+'임');
+ const stall=flags.filter(f=>f.kind==='stall').length,date=flags.filter(f=>f.kind==='date').length;if(stall||date)L.push('진척 정체·감소 '+stall+'건, 목표일정 변경 '+date+'건은 사유를 함께 기재함');
  return L;}
-export function weeklyDraftModel(s,{now=new Date()}={}){
+export function weeklyDraftModel(s,{now=new Date(),title}={}){
  const st=weeklyStats(s),rows=weeklyTaskRows(s),person=id=>s.members.find(m=>m.id===id)?.name||'알 수 없는 팀원';
  const today=new Date(now.getTime()+9*3600e3),dateLine='보고일 : '+today.getUTCFullYear()+'년 '+(today.getUTCMonth()+1)+'월 '+today.getUTCDate()+'일';
  const sections=[{key:'metrics',title:weeklyReportTitles[0],body:''},{key:'highlights',title:weeklyReportTitles[1],body:highlightText(s)},{key:'tasks',title:weeklyReportTitles[2],body:tasksText(s)},{key:'notes',title:weeklyReportTitles[3],body:notesText(s)}];
@@ -61,7 +66,7 @@ export function weeklyDraftModel(s,{now=new Date()}={}){
  const extra=s.reports.filter(r=>String(r.issues||'').trim()||String(r.next_plan||'').trim());
  if(extra.length)appendix.push({title:'주간 보고 원문 · 주요 업무 외',head:['담당자','주요 업무 외 한 일','주요 업무 외 할 일'],rows:extra.map(r=>[person(r.user_id),clip(r.issues,600),clip(r.next_plan,600)])});
  appendix.push({title:'취합 원본 보고',head:['팀원','원본 보고 주간','최종 수정'],rows:s.reports.map(r=>[person(r.user_id),r.week_start+(r.week_start<s.week?' (이전 주 보고)':''),r.updated_at?new Date(r.updated_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'미기록'])});
- return {v:1,title:'주간 업무성과 보고 ('+dot(s.week)+' ~ '+dot(dayShift(s.week,6))+')',dateLine,metaLine:'보고기간 : '+dot(s.week)+' ~ '+dot(dayShift(s.week,6))+' · 작성 : '+(s.author||'')+' · 보고 인원 '+st.people+'명'+(st.members?' / '+st.members+'명':'')+' · 주요 업무 '+st.items+'건',summary:summaryLines(s),sections,appendix};
+ return {v:1,title:String(title||'').trim()||'주간 업무성과 보고 ('+dot(s.week)+' ~ '+dot(dayShift(s.week,6))+')',dateLine,metaLine:'보고기간 : '+dot(s.week)+' ~ '+dot(dayShift(s.week,6))+' · 작성 : '+(s.author||'')+' · 보고 인원 '+st.people+'명'+(st.members?' / '+st.members+'명':'')+' · 주요 업무 '+st.items+'건',summary:summaryLines(s),sections,appendix};
 }
 // 저장되는 보고서: 참고자료를 빼고 글자 수를 제한합니다.
 export function finalReportModel(m){const t=(v,n)=>String(v??'').slice(0,n);return {v:1,title:t(m.title,200),dateLine:t(m.dateLine,200),metaLine:t(m.metaLine,300),summary:(m.summary||[]).map(x=>t(x,1000)).filter(x=>x.trim()).slice(0,20),sections:(m.sections||[]).slice(0,12).map(x=>({key:t(x.key,20),title:t(x.title,200),body:t(x.body,30000)}))};}
