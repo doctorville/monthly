@@ -39,6 +39,6 @@ test('제외 업무는 리포트 업무 목록·통계에서 빠지고, 사유�
 test('생성 화면: 사유 입력 칸, 생성 직후 선택·사유를 리포트에 저장(attach_report_details)',async()=>{
  const app=await readFile(new URL('../app.js',import.meta.url),'utf8');
  assert.match(app,/data-field="stall_reason"/);assert.match(app,/data-field="date_reason"/);assert.match(app,/진행하지 못한 사유/);assert.match(app,/목표일정 변경 사유/);
- assert.match(app,/client\.rpc\('attach_report_details',\{document_id:d\.id,details:\{highlights:snapshot\.highlights\|\|\[\],task_meta:snapshot\.task_meta\|\|\{\}\}\}\)/);
+ assert.match(app,/client\.rpc\('attach_report_details',\{document_id:d\.id,details:\{highlights:snapshot\.highlights\|\|\[\],task_meta:snapshot\.task_meta\|\|\{\},draft:true\}\}\)/);
  assert.match(app,/s\.task_meta=weekMeta\(s\.reports,week\)/);
 });
