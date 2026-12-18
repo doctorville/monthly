@@ -3,6 +3,7 @@ export function reporterNotes(s,field){const people=new Map();for(const r of s.r
 import {reportStyles} from './report-design.mjs?v=20261118-ia';
 import {metricsBody,dayShift} from './metrics.mjs?v=20261118-ia';
 import {escapeHTML as e,latestTeamReports} from './core.mjs?v=20261118-ia';
+import {reportTextHTML,reportTextStyles} from './report-text.mjs?v=20261118-ia';
 export function weeklySnapshot(reports,members,week,author){
  const selected=latestTeamReports(reports,week);
  if(!selected.length)throw Error('선택한 주간까지 제출된 보고가 없습니다.');
@@ -69,7 +70,16 @@ export function taskSummary(s,row){const ai=(s.ai_summary?.tasks||[]).find(t=>t.
 // 한 일 · 할 일: 담당자별로 주요 업무 외 한 일(issues)과 할 일(next_plan)을 나란히
 // 한 일 · 할 일: 담당자별로 주요 업무마다 입력한 금주 한 일·차주 할 일([업무명])과 주요 업무 외 한 일·할 일([주요 업무 외])을 모두 모음
 export function weeklyWorkNotes(s){const person=id=>s.members.find(m=>m.id===id)||{name:'알 수 없는 팀원',team:''};return s.reports.map(r=>{const items=r.items||[],tag=i=>'['+(String(i.title||'').trim()||'업무')+'] ',extra=v=>String(v||'').trim(),pick=f=>items.filter(i=>extra(i[f])).map(i=>tag(i)+extra(i[f]));const doneItems=pick('week_done'),todoItems=pick('next_todo'),issues=extra(r.issues),plan=extra(r.next_plan);const join=(list,other)=>list.length?[...list,...(other?['[주요 업무 외] '+other]:[])].join('\n'):other;return {name:person(r.user_id).name,team:person(r.user_id).team||'',done:join(doneItems,issues),todo:join(todoItems,plan)};}).filter(x=>x.done||x.todo).sort((a,b)=>a.name.localeCompare(b.name,'ko'));}
-export function weeklyBody(s,{includeMetricMetadata=true}={}){
+// 초안 방식으로 만든 보고서(report_model): 보고요약 상자 · 섹션 본문 표기 · 1. 주요 지표는 원본 수치(닥터빌·팜빌 나란히). 참고자료는 초안(draft)에서만 표시
+const draftStyles='.weekly-report .rd-meta{margin:2px 0;color:#E8EAFF;font-size:13px}.weekly-report .rd-box{margin:18px 0 6px;padding:14px 18px;border:1.5px solid #626EE6;border-radius:10px;background:#F7F8FF}.weekly-report .rd-boxh{margin:0 0 6px;font-weight:800;color:#2729D9}.weekly-report .rd-sum{margin:3px 0;line-height:1.65}.weekly-report .report-appendix{margin-top:28px;padding:16px;border:1.5px dashed #F0B35A;border-radius:10px;background:#FFFBF3}.weekly-report .report-appendix h2 small{font-size:12px;font-weight:600;color:#9A5B00;margin-left:8px}.weekly-report .rd-th{margin:14px 0 6px;font-weight:700}'+reportTextStyles;
+export function reportModelBody(s,m,{draft=false,includeMetricMetadata=true}={}){
+ const sum=(m.summary||[]).filter(x=>String(x).trim());
+ const sec=(m.sections||[]).map(x=>x.key==='metrics'?metricsBody(s,{includeMetadata:includeMetricMetadata,number:'1'})+(String(x.body||'').trim()?'<section class="report-section">'+reportTextHTML(x.body,e)+'</section>':''):'<section class="report-section"><h2>'+e(x.title)+'</h2>'+reportTextHTML(x.body,e)+'</section>').join('');
+ const app=draft&&(m.appendix||[]).length?'<section class="report-section report-appendix"><h2>■ 참고자료<small>초안 전용 · 저장되는 보고서에는 포함되지 않습니다</small></h2>'+m.appendix.map((t,i)=>'<p class="rd-th">'+(i+1)+'. '+e(t.title)+'</p><div class="table-wrap"><table><thead><tr>'+t.head.map(h=>'<th>'+e(h)+'</th>').join('')+'</tr></thead><tbody>'+(t.rows.length?t.rows.map(r=>'<tr>'+r.map(c=>'<td class="detail">'+e(c)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+t.head.length+'">자료 없음</td></tr>')+'</tbody></table></div>').join('')+'</section>':'';
+ return '<style>'+reportStyles+weeklyExtraStyles+draftStyles+'</style><article class="weekly-report"><div class="report-hero"><p class="report-eyebrow">DOCTORVILLE · WEEKLY REPORT'+(draft?' · 초안':'')+'</p><h1>'+e(m.title||'주간 업무성과 보고')+'</h1><p class="rd-meta">'+e(m.dateLine||'')+'</p><p class="rd-meta">'+e(m.metaLine||'')+'</p></div>'+(sum.length?'<div class="rd-box"><p class="rd-boxh">■ 보고요약</p>'+sum.map((x,i)=>'<p class="rd-sum">'+(i+1)+'. '+e(x)+'</p>').join('')+'</div>':'')+sec+app+'</article>';
+}
+export function weeklyBody(s,{includeMetricMetadata=true,model=null,draft=false}={}){
+ if(model||s.report_model)return reportModelBody(s,model||s.report_model,{draft,includeMetricMetadata});
  const stats=weeklyStats(s),person=id=>s.members.find(m=>m.id===id)||{name:'알 수 없는 팀원',team:''};
  const sources='<p class="report-footnote">취합 기준: 선택 주간까지 팀원별 최신 제출본. 이전 주 보고는 원래 주간을 표시합니다.</p><div class="table-wrap"><table><thead><tr><th>팀원</th><th>원본 보고 주간</th><th>최종 수정</th></tr></thead><tbody>'+s.reports.map(r=>'<tr><td>'+e(person(r.user_id).name)+'</td><td>'+e(r.week_start)+(r.week_start<s.week?' · 이전 주 보고':'')+'</td><td>'+e(r.updated_at?new Date(r.updated_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'미기록')+'</td></tr>').join('')+'</tbody></table></div>';
  const stat=(label,value)=>'<p class="report-stat">'+label+'<strong>'+value+'</strong></p>';
