@@ -31,9 +31,9 @@ test('추출 결과가 통계 DB 저장본보다 우선하고, 지표 메모에 
  assert.match(m.sections[0].note,/원본 직접 추출 .* 성공: 닥터빌 회원, 팜빌 회원, 닥터빌 활동성, 팜빌 활동성/);assert.equal(m.extraction.steps.length,4);
  const none=await loadDatabaseMetrics('2026-12-07',{records:stale,extraction:{records:[],steps:[],at:'t',reason:'보안 키 없음'},seminar:async()=>({...emptyMetrics('2026-12-07').sections[1]})});assert.match(none.sections[0].note,/원본 직접 추출 안 함 · 보안 키 없음/);
 });
-test('생성 흐름은 매번 원본 추출(fresh)로 지표를 읽고, 연동 비밀번호는 입력받아 메모리에서만 쓴다',async()=>{
+test('생성 흐름은 대시보드 DB 저장본으로 지표를 읽고, 비밀번호를 입력받거나 저장하지 않는다',async()=>{
  const app=await readFile(new URL('../app.js',import.meta.url),'utf8'),db=await readFile(new URL('../dashboard-db.mjs',import.meta.url),'utf8');
- assert.match(app,/loadDatabaseMetrics\(f\.week,\{fresh:!opt\.noSource,password:sourcePassword/);assert.match(app,/let sourcePassword='';/);assert.match(app,/id="wg-source-pw" type="password" autocomplete="off"/);
+ assert.match(app,/const m=await loadDatabaseMetrics\(f\.week\);/,'주간 리포트 지표는 대시보드 DB 저장본을 직접 조회');assert.ok(!/sourcePassword|wg-source-pw|refreshFromSources/.test(app),'생성 흐름에서 원본 추출·연동 비밀번호 입력 없음');
  assert.ok(!/localStorage[^;]*sourcePassword|sourcePassword[^;]*localStorage/.test(app));assert.ok(!db.includes('localStorage'));assert.ok(!db.includes('dashboard_sheet_secret')&&!db.includes('app_secrets'));assert.match(db,/rpc\('dashboard_save_datasets'/);
 });
 test('refreshFromSources: 비밀번호가 없으면 저장본, 틀리면 다시 입력, 성공하면 추출 결과를 통계 DB에 한 건씩 저장',async()=>{
