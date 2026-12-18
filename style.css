@@ -438,3 +438,75 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--brand);outline-o
 .wd-sec{display:grid;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:12px}
 .wd-appendix{border-style:dashed;border-color:#F0B35A;background:rgba(240,179,90,.06)}.wd-appendix h3{margin:0}.wd-appendix summary{cursor:pointer;font-weight:600;margin:4px 0}
 .wg-pending h2{margin:0 0 4px}
+/* 주간업무성과 리포트 생성 — 팜빌 협업 관리 보고서 화면 양식 */
+.pv-gen,.pv-modal-back{--pv-ink:#141a24;--pv-ink2:#4a5468;--pv-muted:#7a8394;--pv-line:#e1e5ec;--pv-line2:#cfd5de;--pv-sunken:#e9edf2;--pv-brand:#2872ff;--pv-brand-dark:#1a56d6;--pv-brand-soft:#eaf1ff;--pv-bad:#b4291f;--pv-shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.06);color:var(--pv-ink);font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",system-ui,sans-serif;font-size:14px;line-height:1.55}
+.pv-gen .btn,.pv-modal .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 13px;border:1px solid var(--pv-line2);background:#fff;color:var(--pv-ink);border-radius:8px;cursor:pointer;font-weight:600;font-size:13.5px;white-space:nowrap;box-shadow:none;min-height:0}
+.pv-gen .btn:hover,.pv-modal .btn:hover{background:#f6f8fb}
+.pv-gen .btn.primary,.pv-modal .btn.primary{background:var(--pv-brand);border-color:var(--pv-brand);color:#fff}
+.pv-gen .btn.primary:hover,.pv-modal .btn.primary:hover{background:var(--pv-brand-dark);border-color:var(--pv-brand-dark)}
+.pv-gen .btn.danger{color:var(--pv-bad);border-color:#efc8c4}
+.pv-gen .btn.sm{height:28px;padding:0 9px;font-size:12.5px}
+.pv-gen .btn:disabled{opacity:.5;cursor:not-allowed}
+.pv-gen .iconbtn{width:28px;height:28px;min-height:0;padding:0;border:1px solid var(--pv-line2);background:#fff;border-radius:6px;cursor:pointer;color:var(--pv-ink)}
+.pv-gen .iconbtn:disabled{opacity:.35;cursor:default}
+.pv-gen .input,.pv-modal .input{width:100%;min-height:36px;padding:7px 10px;border:1px solid var(--pv-line2);border-radius:8px;background:#fff;color:#111;outline:none;font:inherit;font-weight:400;box-shadow:none}
+.pv-gen .input:focus,.pv-modal .input:focus{border-color:var(--pv-brand);box-shadow:0 0 0 3px rgba(40,114,255,.18)}
+.pv-gen .field,.pv-modal .field{display:flex;flex-direction:column;min-width:0;gap:0}
+.pv-gen .field>label,.pv-modal .field>label{display:block;font-size:12.5px;font-weight:600;color:var(--pv-ink2);margin:0 0 4px}
+.pv-gen .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pv-gen .vhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.pv-gen .vhead h1{font-size:21px;margin:0;letter-spacing:-.02em;color:var(--pv-ink)}
+.pv-gen .vhead .sub{color:var(--pv-muted);font-size:13px}
+.pv-gen .sp,.pv-modal .sp{flex:1}
+.pv-gen .panel{background:#fff;border:1px solid var(--pv-line);border-radius:10px;box-shadow:var(--pv-shadow);padding:0;margin:0}
+.pv-gen .empty{padding:28px 16px;text-align:center;color:var(--pv-muted);font-size:13.5px}
+.pv-gen .banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff3dd;color:#7a4a00;border:1px solid #f1d9a8;border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:14px}
+.pv-gen .banner.info{background:#eef4ff;color:#284a8a;border-color:#cddcf7}
+.pv-gen .rwrap{display:grid;grid-template-columns:280px minmax(0,1fr);gap:14px;align-items:start}
+.pv-gen .mlist{display:flex;flex-direction:column;max-height:76vh;overflow:auto}
+.pv-gen .mitem{display:block;width:100%;border:0;border-bottom:1px solid #f0f2f5;border-radius:0;background:none;text-align:left;padding:11px 14px;cursor:pointer;color:var(--pv-ink);box-shadow:none;min-height:0;font-weight:400}
+.pv-gen .mitem:hover{background:#f7f9fc}
+.pv-gen .mitem[aria-current=true]{background:var(--pv-brand-soft)}
+.pv-gen .mitem .t{font-weight:700;word-break:break-word}
+.pv-gen .mitem .meta{font-size:12px;color:var(--pv-muted)}
+.pv-gen .mono{font-variant-numeric:tabular-nums;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
+.pv-gen .rtool{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.pv-gen .rtool .muted{font-size:12px;color:var(--pv-muted)}
+.pv-gen .rpaper{background:var(--pv-sunken);border-radius:10px;padding:clamp(10px,3vw,28px);overflow-x:auto}
+.pv-gen .rdoc{background:#fff;color:#111;max-width:1120px;margin:0 auto;padding:clamp(18px,3vw,40px) clamp(16px,3vw,36px);box-shadow:var(--pv-shadow);font-size:14.5px;line-height:1.7;font-family:"Malgun Gothic","맑은 고딕","Pretendard Variable",sans-serif;min-width:0}
+.pv-gen .rdoc .weekly-report{max-width:none}
+.pv-gen .rdoc .rd-h{font-size:14.5px;font-weight:700;margin:22px 0 8px}
+.pv-gen .rdoc .rd-th{font-weight:700;margin:14px 0 6px}
+.pv-gen .rdoc .tblwrap{overflow-x:auto}
+.pv-gen .rdoc .rd-tbl{width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:6px}
+.pv-gen .rdoc .rd-tbl th,.pv-gen .rdoc .rd-tbl td{border:1px solid #808080;padding:5px 7px;vertical-align:top;color:#111;white-space:pre-wrap}
+.pv-gen .rdoc .rd-tbl th{background:#EDEDED;font-weight:700;text-align:center;white-space:nowrap}
+.pv-gen .redit{display:flex;flex-direction:column;gap:14px}
+.pv-gen .redit .input{background:#fff;color:#111;border-color:#c9ced8}
+.pv-gen .re-title{font-size:17px;font-weight:700!important;text-align:center}
+.pv-gen .re-ta{font-family:inherit;font-size:14px;line-height:1.65;resize:vertical}
+.pv-gen .re-hint{margin:0;font-size:12.5px;color:#4a5468;background:#f3f5f9;border-radius:6px;padding:8px 10px}
+.pv-gen .re-sec{display:flex;flex-direction:column;gap:6px;border-top:1px dashed #c9ced8;padding-top:12px}
+.pv-gen .re-sech{display:flex;gap:6px;align-items:center}
+.pv-gen .re-sech .re-st{font-weight:700;flex:1;min-width:0}
+.pv-gen .pv-addsec{align-self:flex-start}
+.pv-gen .pv-only{font-size:12px;font-weight:400;color:#9A5B00;margin-left:6px}
+.pv-modal-back{position:fixed;inset:0;background:rgba(15,23,42,.42);display:flex;align-items:flex-start;justify-content:center;padding:8vh 16px;z-index:60}
+.pv-modal{background:#fff;border-radius:12px;width:min(560px,100%);box-shadow:0 20px 50px rgba(15,23,42,.25);display:flex;flex-direction:column;max-height:84vh;overflow:auto}
+.pv-modal .mh{display:flex;align-items:center;gap:8px;padding:16px 18px 10px}
+.pv-modal .mh h2{margin:0;font-size:17px;color:var(--pv-ink)}
+.pv-modal .mb{display:flex;flex-direction:column;gap:12px;padding:4px 18px 8px}
+.pv-modal .mf{display:flex;gap:8px;padding:12px 18px 16px;border-top:1px solid var(--pv-line)}
+.pv-modal .pv-note{margin:0;font-size:13px;color:var(--pv-muted)}
+.pv-modal .pv-info{margin:0;font-size:12.5px;color:#284a8a;background:#eef4ff;border-radius:6px;padding:8px 10px}
+.pv-modal .error{margin:0;color:var(--pv-bad);font-size:13px;min-height:1em}
+.pv-modal .seg{display:inline-flex;align-self:flex-start;border:1px solid var(--pv-line2);border-radius:8px;overflow:hidden;background:#fff}
+.pv-modal .seg button{border:0;border-radius:0;background:none;padding:5px 11px;cursor:pointer;font-size:12.5px;font-weight:600;color:var(--pv-ink2);min-height:0;box-shadow:none}
+.pv-modal .seg button+button{border-left:1px solid var(--pv-line2)}
+.pv-modal .seg button[aria-pressed=true]{background:var(--pv-brand);color:#fff}
+@media(max-width:900px){.pv-gen .rwrap{grid-template-columns:1fr}.pv-gen .g2{grid-template-columns:1fr}}
+/* 주간 업무 작성: 전주 대비 사유(필수) */
+.task-reasons:empty{display:none}
+.task-reasons{display:grid;gap:10px;padding:12px;border:1px solid #F1D9A8;border-radius:10px;background:#FFF8EA}
+.task-reason textarea{width:100%;font-weight:400}
+.task-reason .req{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:#B4291F;color:#fff;font-size:11px;font-weight:700;vertical-align:1px}
