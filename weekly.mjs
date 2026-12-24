@@ -75,7 +75,7 @@ export function taskSummary(s,row){const ai=(s.ai_summary?.tasks||[]).find(t=>t.
 export function weeklyWorkNotes(s){const person=id=>s.members.find(m=>m.id===id)||{name:'알 수 없는 팀원',team:''};return s.reports.map(r=>{const items=r.items||[],tag=i=>'['+(String(i.title||'').trim()||'업무')+'] ',extra=v=>String(v||'').trim(),pick=f=>items.filter(i=>extra(i[f])).map(i=>tag(i)+extra(i[f]));const doneItems=pick('week_done'),todoItems=pick('next_todo'),issues=extra(r.issues),plan=extra(r.next_plan);const join=(list,other)=>list.length?[...list,...(other?['[주요 업무 외] '+other]:[])].join('\n'):other;return {name:person(r.user_id).name,team:person(r.user_id).team||'',done:join(doneItems,issues),todo:join(todoItems,plan)};}).filter(x=>x.done||x.todo).sort((a,b)=>a.name.localeCompare(b.name,'ko'));}
 // 초안 방식으로 만든 보고서(report_model): 보고요약 상자 · 섹션 본문 표기 · 1. 주요 지표는 원본 수치(닥터빌·팜빌 나란히). 참고자료는 초안(draft)에서만 표시
 // 팜빌 협업 관리 보고서 양식: 가운데 제목 · 오른쪽 보고일/기간 줄 · 회색 보고요약 상자 · 회색 머리글 표
-const pvDocStyles='.weekly-report.pv-doc{font-family:"Malgun Gothic","맑은 고딕","Pretendard Variable",Pretendard,sans-serif;font-size:14.5px;line-height:1.7;color:#111;background:#fff}'
+export const pvDocStyles='.weekly-report.pv-doc{font-family:"Malgun Gothic","맑은 고딕","Pretendard Variable",Pretendard,sans-serif;font-size:14.5px;line-height:1.7;color:#111;background:#fff}'
  +'.pv-doc .rd-title{text-align:center;font-size:19px;font-weight:700;margin:0 0 18px;letter-spacing:-.01em;word-break:keep-all;color:#111;white-space:normal}'
  +'.pv-doc .rd-meta{text-align:right;font-weight:700;margin:0;font-size:14px;color:#111;white-space:normal}'
  +'.pv-doc .rd-box{background:#EDEDED;border:1px solid #9a9a9a;padding:12px 16px;margin:18px 0 8px}'

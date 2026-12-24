@@ -510,3 +510,19 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--brand);outline-o
 .task-reasons{display:grid;gap:10px;padding:12px;border:1px solid #F1D9A8;border-radius:10px;background:#FFF8EA}
 .task-reason textarea{width:100%;font-weight:400}
 .task-reason .req{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:#B4291F;color:#fff;font-size:11px;font-weight:700;vertical-align:1px}
+/* 주간업무요약 리포트: 기간 선택 달력 */
+.pv-modal .sum-cal{border:1px solid var(--pv-line2);border-radius:10px;padding:10px;background:#fff;align-self:stretch}
+.pv-modal .sum-cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.pv-modal .sum-cal-h b{font-size:14px;color:var(--pv-ink)}
+.pv-modal .sum-cal .iconbtn{width:28px;height:28px;min-height:0;padding:0;border:1px solid var(--pv-line2);background:#fff;border-radius:6px;cursor:pointer;color:var(--pv-ink)}
+.pv-modal .sum-cal-w,.pv-modal .sum-cal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.pv-modal .sum-cal-w span{font-size:11.5px;color:var(--pv-muted);font-weight:600;padding:2px 0}
+.pv-modal .sum-cal-g button{height:34px;min-height:0;padding:0;border:0;border-radius:6px;background:none;cursor:pointer;font-size:13px;color:var(--pv-ink);box-shadow:none;font-weight:500}
+.pv-modal .sum-cal-g button:hover{background:#f1f4f9}
+.pv-modal .sum-cal-g button.we{color:#b4291f}
+.pv-modal .sum-cal-g button.today{outline:1px solid var(--pv-brand);outline-offset:-1px}
+.pv-modal .sum-cal-g button.in{background:var(--pv-brand-soft);border-radius:0}
+.pv-modal .sum-cal-g button.on{background:var(--pv-brand);color:#fff;font-weight:700}
+.pv-gen .sum-preview{border:1px dashed #c9ced8;border-radius:6px;padding:4px 12px;background:#fcfcfd}
+.pv-gen .sum-preview .rd-title,.pv-gen .sum-preview .rd-meta{display:none}
+.pv-gen .sum-preview .report-section>h2{display:none}

@@ -38,6 +38,6 @@ test('참고자료는 초안에만 있고, 저장되는 보고서·PDF·Word·Ex
 test('생성 화면: 팜빌 협업 관리 방식(목록·보기 → + 보고서 생성 → 초안 편집·미리보기 → 저장), 초안은 저장소에서 빠진다',async()=>{
  const app=await readFile(new URL('../app.js',import.meta.url),'utf8'),portalSrc=await readFile(new URL('../build.mjs',import.meta.url),'utf8');
  assert.match(app,/id="pv-new"[^>]*>\+ 보고서 생성<\/button>/);assert.match(app,/>초안 만들기<\/button>/);assert.match(app,/id="wd-save" class="btn primary">'\+\(isNew\?'보고서 저장':'저장'\)/);assert.match(app,/id="wd-toggle"/);assert.match(app,/id="wd-regen"[^>]*>초안 다시 만들기/);assert.match(app,/id="wd-addsec">\+ 섹션 추가/);
- assert.match(app,/details:\{report_model:model,draft:false\}/);assert.match(app,/function splitDrafts\(list\)\{draftDocs=list\.filter\(d=>d\.snapshot\?\.draft===true\);return list\.filter\(d=>d\.snapshot\?\.draft!==true\);\}/);
+ assert.match(app,/details:\{report_model:model,draft:false\}/);assert.match(app,/function splitDrafts\(list\)\{summaryDocs=list\.filter\(d=>d\.kind==='summary'\);list=list\.filter\(d=>d\.kind!=='summary'\);draftDocs=list\.filter\(d=>d\.snapshot\?\.draft===true\);return list\.filter\(d=>d\.snapshot\?\.draft!==true\);\}/);
  for(const m of ['weekly-draft.mjs','report-text.mjs'])assert.ok(portalSrc.includes("'"+m+"'"),m);
 });

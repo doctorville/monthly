@@ -7,7 +7,7 @@ test('three top-level groups: KPI 관리, 업무 관리, 업무 기록',()=>{
  for(const label of ['사업부 목표','팀 목표','개인 목표','목표 마일스톤 보드'])assert(section(html,'KPI 관리').includes(label));
  assert.deepEqual(ids(section(html,'업무 관리')),['kpi-rr','kpi-monthly-review','kpi-handover']);assert(section(html,'업무 관리').includes('월 업무 정리'));
  assert(section(html,'업무 관리').includes('개인 업무 R&amp;R'));
- assert.deepEqual(ids(section(html,'업무 기록')),['write','files','monthly-files','report-brief']);
+ assert.deepEqual(ids(section(html,'업무 기록')),['write','files','weekly-summary','monthly-files','report-brief']);assert(section(html,'업무 기록').includes('주간업무요약 리포트'));assert(!navigationHTML('dashboard',false).includes('weekly-summary'),'주간업무요약 리포트는 관리자 메뉴');
  for(const label of ['주간업무성과 작성','주간업무성과 리포트','월간성과 리포트','업무성과 리포트 보고'])assert(section(html,'업무 기록').includes(label));
 });
 test('home stays on top, member admin only for managers, report brief only for managers',()=>{

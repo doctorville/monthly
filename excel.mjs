@@ -20,8 +20,8 @@ export function typedDisplay(text){const m=/^(-?\d{1,3}(?:,\d{3})*|-?\d+)(\.\d+)
 export function spread(from,to,weights){const n=to-from+1,k=Math.min(weights.length,n),w=weights.slice(0,k),total=w.reduce((a,b)=>a+b,0)||1,out=[];let start=from,acc=0;for(let i=0;i<k;i++){acc+=w[i];const left=k-i-1;let end=i===k-1?to:Math.round(from-1+acc/total*n);end=Math.max(end,start);end=Math.min(end,to-left);out.push([start,end]);start=end+1;}return out;}
 const fixedSpans={metric:[3,1,1,2],highlight:[2,1,3,1,1,3,3],task:[3,1,2,2,3,3],notes:[2,6,6]};
 const textOf=c=>cellText(c);
-export function weeklyExcelLayout(s){
- const model=weeklyDocModel(s,{includeMetadata:false}),rows=[],charts=[];let cursor=5;
+export function weeklyExcelLayout(s,given){
+ const model=given||weeklyDocModel(s,{includeMetadata:false}),rows=[],charts=[];let cursor=5;
  // 한 줄(여러 칸)을 만들어 반환. 긴 글은 이어지는 줄로 나눕니다.
  const lines=(cells)=>{const chunks=cells.map(c=>splitExcelText(c.value,capacity([c.from,c.to]))),count=Math.max(1,...chunks.map(c=>c.length)),out=[];for(let part=0;part<count;part++){const cs=cells.map((c,i)=>({from:c.from,to:c.to,kind:c.kind,value:chunks[i]?.[part]??'',numFmt:part?undefined:c.numFmt}));const h=Math.max(1,...cs.map(c=>wrappedLines(c.value instanceof Date?'2026-12-31':c.value,capacity([c.from,c.to]))));out.push({kind:cs[0]?.kind||'body',cells:cs,height:Math.max(c0(cs),Math.min(409.5,h*bodyLine+8))});}return out;};
  function c0(cs){return cs.some(c=>c.kind==='hero')?34:cs.some(c=>['section','subsection','platform'].includes(c.kind))?28:22;}
@@ -70,10 +70,10 @@ export function weeklyExcelLayout(s){
  return {title:model.title,meta:hero?.meta||'',rows,charts,lastRow:cursor-1,firstCol:FIRST,lastCol:LAST};
 }
 const styleOf={hero:{size:16,bold:true,fill:'FF626EE6',color:'FFFFFFFF'},meta:{size:10,color:'FF6B7280'},period:{size:13,bold:true,color:'FF2729D9'},muted:{size:10,color:'FF6B7280'},note:{size:10,color:'FF4B5563',fill:'FFF5F6FA'},section:{size:14,bold:true,color:'FF1E1E1E',bottom:'FF626EE6'},subsection:{size:12,bold:true,color:'FF626EE6'},platform:{size:11,bold:true,color:'FF1E1E1E',fill:'FFF1F3F8'},stat:{size:11,bold:true,fill:'FFF8F9FC',border:true},tableHeader:{size:10,bold:true,fill:'FFEAEEF2',border:true,center:true},body:{size:10,border:true},doctitle:{size:16,bold:true,color:'FF111111',center:true},right:{size:10.5,bold:true,color:'FF111111',right:true},box:{size:10.5,fill:'FFEDEDED',color:'FF111111',boxBorder:'FF9A9A9A'},p_work:{size:10.5,bold:true,indent:1},p_label:{size:10,bold:true,color:'FF626EE6',indent:2},p_item:{size:10,indent:3},p_bul:{size:10,indent:4},p_note:{size:10,color:'FF7A4A0B',indent:2},p_plain:{size:10.5}};
-export function buildWeeklyExcel(ExcelJS,s,{chartImage}={}){
- const book=new ExcelJS.Workbook(),layout=weeklyExcelLayout(s);book.creator=s.author;book.created=new Date(s.created_at);
+export function buildWeeklyExcel(ExcelJS,s,{chartImage,model,sheetName}={}){
+ const book=new ExcelJS.Workbook(),layout=weeklyExcelLayout(s,model);book.creator=s.author;book.created=new Date(s.created_at);
  const col=n=>String.fromCharCode(64+n);
- const sheet=book.addWorksheet('주간 업무성과 리포트',{views:[{state:'frozen',ySplit:3,showGridLines:false}],pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'2:3',margins:{left:.5,right:.5,top:.6,bottom:.6,header:.3,footer:.3}}});
+ const sheet=book.addWorksheet(sheetName||'주간 업무성과 리포트',{views:[{state:'frozen',ySplit:3,showGridLines:false}],pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'2:3',margins:{left:.5,right:.5,top:.6,bottom:.6,header:.3,footer:.3}}});
  sheet.columns=[{width:1.625},...Array.from({length:layout.lastCol-1},()=>({width}))];sheet.getRow(1).height=9.95;sheet.getRow(2).height=34;sheet.getRow(3).height=20;
  const line={style:'thin',color:{argb:'FFD5DBE5'}},border={top:line,bottom:line,left:line,right:line};
  sheet.mergeCells(2,layout.firstCol,2,layout.lastCol);const title=sheet.getCell(2,layout.firstCol);title.value=s.report_model?.title||'주간 업무성과 리포트 · '+s.week;title.font={name:'맑은 고딕',size:18,bold:true,color:{argb:'FFFFFFFF'}};title.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF626EE6'}};title.alignment={horizontal:'left',vertical:'middle',indent:1};
@@ -86,4 +86,4 @@ export function buildWeeklyExcel(ExcelJS,s,{chartImage}={}){
  sheet.pageSetup.printArea=col(layout.firstCol)+'1:'+col(layout.lastCol)+layout.lastRow;return book;
 }
 let excelModule;
-export async function weeklyExcelBlob(s,{chartImage}={}){if(!globalThis.ExcelJS)excelModule||=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';script.onload=()=>resolve(globalThis.ExcelJS);script.onerror=()=>{excelModule=null;reject(Error('Excel 모듈을 불러오지 못했습니다. 네트워크를 확인해주세요.'));};document.head.append(script);});const ExcelJS=globalThis.ExcelJS||await excelModule,book=buildWeeklyExcel(ExcelJS,s,{chartImage});return new Blob([await book.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});}
+export async function weeklyExcelBlob(s,{chartImage,model,sheetName}={}){if(!globalThis.ExcelJS)excelModule||=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';script.onload=()=>resolve(globalThis.ExcelJS);script.onerror=()=>{excelModule=null;reject(Error('Excel 모듈을 불러오지 못했습니다. 네트워크를 확인해주세요.'));};document.head.append(script);});const ExcelJS=globalThis.ExcelJS||await excelModule,book=buildWeeklyExcel(ExcelJS,s,{chartImage,model,sheetName});return new Blob([await book.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});}
