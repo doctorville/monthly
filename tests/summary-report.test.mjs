@@ -46,12 +46,12 @@ test('업무: 저장된 주간 리포트 본문을 주요 업무·주요 업무 
  const t2=itemsFromSaved([cut]).find(i=>i.title==='출석체크 기획');assert.ok(!t2.done.some(x=>/외 \d+건/.test(x)));
  const old=itemsFromSaved([docs[0]]);assert.ok(old.find(i=>i.title==='출석체크 기획'),'report_model 없는 이전 저장본도 사용');
  const m=buildSummaryFromSaved({docs:weeklyDocsInRange(docs,P,'2026-12-20'),start:P,end:'2026-12-20',author:'오정인',now:new Date('2026-12-25T00:00:00Z')});
- assert.deepEqual(m.sections.map(x=>x.part+' '+x.title),['요약 1. 주요 지표','요약 2. 업무 요약','상세 1. 지표 상세','상세 2. 업무 상세','상세 3. 주간 리포트 보고요약·주요 보고 내용']);
+ assert.deepEqual(m.sections.map(x=>x.part+' '+x.title),['요약 1. 주간 리포트 보고요약·주요 보고 내용','요약 2. 주요 지표','상세 1. 업무 요약','상세 2. 지표 상세']);
  assert.match(m.summary[0],/저장된 주간업무성과 리포트 2건\(2026\.12\.07, 2026\.12\.14 주간\)/);
- assert.match(m.sections[4].body,/\[2026\.12\.14 주간\] 12월 3주 주간 보고\n보고요약\n\(1\) 편집한 보고요약 문장/);assert.ok(!m.sections[4].body.includes('예전 저장본'));
- assert.match(m.sections[1].body,/\[닥터빌\]/);assert.match(m.sections[3].body,/출석체크 기획 \(플랫폼 신규 · 가나다 · 진행 60%/);
- const kinds=parseReportText(m.sections[3].body).map(l=>l.k);assert.ok(['cat','work','label','item'].every(k=>kinds.includes(k)),'계층 구조 글');
- for(const txt of [m.sections[1].body,m.sections[3].body,m.summary.join('\n'),...summaryMetricTable(m.metrics).rows.flat()])assert.ok(!/외 \d+(건|곳)|…/.test(txt),'외 N건·말줄임으로 줄이지 않음: '+txt);
+ assert.match(m.sections[0].body,/\[2026\.12\.14 주간\] 12월 3주 주간 보고\n보고요약\n\(1\) 편집한 보고요약 문장/);assert.ok(!m.sections[0].body.includes('예전 저장본'));
+ assert.match(m.sections[2].body,/\[닥터빌\]/);assert.match(m.sections[2].body,/출석체크 기획 \(가나다 · 진행 60%\)/);assert.ok(!m.sections.some(x=>/업무 상세/.test(x.title)),'업무 상세 삭제');
+ const kinds=parseReportText(m.sections[2].body).map(l=>l.k);assert.ok(['cat','work','bul'].every(k=>kinds.includes(k)),'계층 구조 글');
+ for(const txt of [m.sections[0].body,m.sections[2].body,m.summary.join('\n'),...summaryMetricTable(m.metrics).rows.flat()])assert.ok(!/외 \d+(건|곳)|…/.test(txt),'외 N건·말줄임으로 줄이지 않음: '+txt);
  assert.equal(m.metrics.platforms['닥터빌'].growth.value,298,'저장된 리포트 지표를 주별 합산');assert.equal(m.dateLine,'보고일 : 2026년 12월 25일');
  assert.deepEqual(m.source.documents,['dP','dW']);
  const one=buildSummaryFromSaved({docs:[docs[2]],start:P,end:'2026-12-20',author:'오정인'});assert.match(one.summary[1],/저장된 주간업무성과 리포트가 없는 주\(2026\.12\.07\)/);
