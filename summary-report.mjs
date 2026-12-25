@@ -93,14 +93,17 @@ export function workItems(reports,allReports,members,start,end){
  return order.map(k=>map.get(k)).map(({_todoWeek,...x})=>x).filter(x=>x.done.length||x.todo.length||x.kind==='task');
 }
 const platformsOf=items=>[...new Set(items.map(i=>i.platform))].sort((a,b)=>platformRank(a)-platformRank(b)||a.localeCompare(b,'ko'));
-const metaOf=(i,full)=>i.kind==='task'?[full&&i.project?i.project:'',i.owner,i.state+' '+i.progress+'%',full?(i.start?dot(i.start)+' ~ ':'')+(i.target?dot(i.target):'목표 미정'):(i.target?'목표 '+dot(i.target):'')].filter(Boolean).join(' · '):i.owner;
+// 주요 업무 외 한 줄 항목은 제목과 내용이 같으므로 줄을 반복하지 않고 제목 옆에 한 일·할 일로 표시합니다
+const sameAs=(i,list)=>i.kind==='note'&&list.includes(i.title);
+const restOf=(i,list)=>i.kind==='note'?list.filter(x=>x!==i.title):list;
+const metaOf=(i,full)=>i.kind==='task'?[full&&i.project?i.project:'',i.owner,i.state+' '+i.progress+'%',full?(i.start?dot(i.start)+' ~ ':'')+(i.target?dot(i.target):'목표 미정'):(i.target?'목표 '+dot(i.target):'')].filter(Boolean).join(' · '):[i.owner,sameAs(i,i.done)?'한 일':'',sameAs(i,i.todo)?'할 일':''].filter(Boolean).join(' · ');
 // 업무 요약: [플랫폼] → 1) 항목 (담당·진척) → - 한 일: … / - 할 일: …
 export function workSummaryText(items){if(!items.length)return '선택한 기간에 제출된 업무 기록이 없음';const L=[];
- for(const p of platformsOf(items)){if(L.length)L.push('');L.push('['+p+']');items.filter(i=>i.platform===p).forEach((i,n)=>{L.push((n+1)+') '+i.title+' ('+metaOf(i,false)+')');if(i.done.length)L.push('- 한 일: '+clip(i.done.slice(0,2).join(', '),160)+(i.done.length>2?' 외 '+(i.done.length-2)+'건':''));if(i.todo.length)L.push('- 할 일: '+clip(i.todo.slice(0,2).join(', '),160)+(i.todo.length>2?' 외 '+(i.todo.length-2)+'건':''));});}
+ for(const p of platformsOf(items)){if(L.length)L.push('');L.push('['+p+']');items.filter(i=>i.platform===p).forEach((i,n)=>{L.push((n+1)+') '+i.title+' ('+metaOf(i,false)+')');const d=restOf(i,i.done),t=restOf(i,i.todo);if(d.length)L.push('- 한 일: '+clip(d.slice(0,2).join(', '),160)+(d.length>2?' 외 '+(d.length-2)+'건':''));if(t.length)L.push('- 할 일: '+clip(t.slice(0,2).join(', '),160)+(t.length>2?' 외 '+(t.length-2)+'건':''));});}
  return L.join('\n');}
 // 업무 상세: [플랫폼] → 1) 항목 (분야·담당·진척·기간) → ※ 사유 → 한 일 (1)… → 할 일 (1)…
 export function workDetailText(items){if(!items.length)return '선택한 기간에 제출된 업무 기록이 없음';const L=[];
- for(const p of platformsOf(items)){if(L.length)L.push('');L.push('['+p+']');items.filter(i=>i.platform===p).forEach((i,n)=>{L.push((n+1)+') '+i.title+' ('+metaOf(i,true)+')');for(const t of i.notes||[])L.push('※ '+t);if(i.done.length)L.push('한 일',...i.done.map((x,k)=>'('+(k+1)+') '+x));if(i.todo.length)L.push('할 일',...i.todo.map((x,k)=>'('+(k+1)+') '+x));});}
+ for(const p of platformsOf(items)){if(L.length)L.push('');L.push('['+p+']');items.filter(i=>i.platform===p).forEach((i,n)=>{L.push((n+1)+') '+i.title+' ('+metaOf(i,true)+')');for(const t of i.notes||[])L.push('※ '+t);const d=restOf(i,i.done),td=restOf(i,i.todo);if(d.length)L.push('한 일',...d.map((x,k)=>'('+(k+1)+') '+x));if(td.length)L.push('할 일',...td.map((x,k)=>'('+(k+1)+') '+x));});}
  return L.join('\n');}
 function summaryLines(items,M,sel,members,start,end){const L=[],people=new Set(sel.map(r=>r.user_id)).size,tasks=items.filter(i=>i.kind==='task'),done=tasks.filter(i=>i.state==='완료'||i.progress>=100),moved=items.filter(i=>(i.notes||[]).length);
  L.push('보고 기간('+periodText(start,end)+') 팀원 '+people+'명'+(members.length?'/'+members.length+'명':'')+'의 주간업무성과 '+sel.length+'건을 취합해 업무 '+items.length+'개 항목으로 정리함');
