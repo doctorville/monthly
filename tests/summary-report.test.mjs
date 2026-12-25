@@ -31,6 +31,7 @@ test('업무: 주요 업무·주요 업무 외를 구분 없이 항목별 한 �
  assert.match(m.sections[3].body,/1\) 출석체크 기획 \(플랫폼 신규 · 가나다 · 진행 60% · 2026\.12\.07 ~ 2026\.12\.27\)\n※ 진척 정체/);
  const kinds=parseReportText(m.sections[3].body).map(l=>l.k);assert.ok(['cat','work','note','label','item'].every(k=>kinds.includes(k)),'계층 구조 글');
  assert.match(m.sections[1].body,/\d\) 제로샵 배너 게재 \(가나다 · 한 일\)(\n|$)/,'한 줄 항목은 제목 옆에 한 일로 표시하고 반복하지 않음');assert.ok(!/- 한 일: 제로샵 배너 게재/.test(m.sections[1].body));
+ for(const txt of [m.sections[1].body,m.sections[3].body,m.summary.join('\n'),...summaryMetricTable(m.metrics).rows.flat()])assert.ok(!/외 \d+(건|곳)|…/.test(txt),'외 N건·말줄임으로 줄이지 않음: '+txt);
  assert.equal(m.dateLine,'보고일 : 2026년 12월 25일');assert.match(m.summary[1],/^닥터빌 : 전체 회원 65,934명/);
  assert.deepEqual(weeksInRange('2026-12-10','2026-12-27'),['2026-12-07','2026-12-14','2026-12-21']);
 });
