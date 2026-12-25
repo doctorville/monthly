@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
-import {summaryMetrics,summaryMetricTable,detailMetricTables,workItems,buildSummaryModel,finalSummaryModel,summaryBody,summaryDocModel,weeksInRange} from '../summary-report.mjs';
+import {summaryMetrics,summaryMetricTable,detailMetricTables,itemsFromSaved,buildSummaryFromSaved,weeklyDocsInRange,finalSummaryModel,summaryBody,summaryDocModel,weeksInRange} from '../summary-report.mjs';
+import {weeklyDraftModel,finalReportModel} from '../weekly-draft.mjs';
 import {parseReportText} from '../report-text.mjs';
 const P='2026-12-07',W='2026-12-14';
 const it=(id,title,project,service,progress,target,extra={})=>({id,title,project,service,progress,state:progress>=100?'완료':'진행',target_date:target,start_date:P,week_done:title+' 진행\n세부 검토',next_todo:title+' 후속',...extra});
@@ -20,23 +21,44 @@ test('지표: 닥터빌·팜빌별 전체 회원·증가·활동·적립·사용
  assert.ok(detailMetricTables(M).some(x=>x.title==='닥터빌 포인트 사용처 (사용 실적이 있는 곳만)'&&x.rows.length===2));
  assert.match(summaryMetrics([]).notes[0],/불러오지 못했습니다/);
 });
-test('업무: 주요 업무·주요 업무 외를 구분 없이 항목별 한 일·할 일, 제출본만, 사유 표시',()=>{
- const items=workItems(reports,reports,members,W,'2026-12-20');
- assert.ok(!items.some(i=>i.title==='임시저장 업무'),'임시저장 보고 제외');
- const t1=items.find(i=>i.title==='출석체크 기획');assert.deepEqual(t1.done,['개발 협의']);assert.match(t1.notes.join(),/진척 정체 \(전주 60% → 60%\) — 사유: 회신 지연/);assert.match(t1.notes.join(),/목표일정 변경 \(2026\.12\.20 → 2026\.12\.27\) — 사유: 미입력/);
- const survey=items.find(i=>i.title==='설문 개선');assert.deepEqual(survey.done,['저장 오류 수정 (12.15) · url 접속 제한']);assert.deepEqual(survey.todo,['배포 (12.22)'],'같은 주제의 할 일과 한 항목으로 묶음');
- const m=buildSummaryModel({reports,members,start:W,end:'2026-12-20',metrics:summaryMetrics([mk(W)]),author:'오정인',now:new Date('2026-12-25T00:00:00Z')});
- assert.deepEqual(m.sections.map(x=>x.part+' '+x.title),['요약 1. 주요 지표','요약 2. 업무 요약','상세 1. 지표 상세','상세 2. 업무 상세']);
- assert.match(m.sections[1].body,/\[닥터빌\]\n1\) 이벤트 운영 \(가나다 · 완료 100% · 목표 2026\.12\.18\)\n- 한 일: /);
- assert.match(m.sections[3].body,/1\) 출석체크 기획 \(플랫폼 신규 · 가나다 · 진행 60% · 2026\.12\.07 ~ 2026\.12\.27\)\n※ 진척 정체/);
- const kinds=parseReportText(m.sections[3].body).map(l=>l.k);assert.ok(['cat','work','note','label','item'].every(k=>kinds.includes(k)),'계층 구조 글');
- assert.match(m.sections[1].body,/\d\) 제로샵 배너 게재 \(가나다 · 한 일\)(\n|$)/,'한 줄 항목은 제목 옆에 한 일로 표시하고 반복하지 않음');assert.ok(!/- 한 일: 제로샵 배너 게재/.test(m.sections[1].body));
+// 저장된 주간업무성과 리포트: W주는 초안 방식(report_model, 편집 내용 포함), P주는 이전 방식(스냅샷만)
+const snap=(week,list,metrics)=>({week,author:'오정인',members,reports:list.filter(r=>r.week_start===week&&r.status==='submitted'),metrics,highlights:[],task_meta:{}});
+const sW=snap(W,reports,mk(W).m),rmW=finalReportModel(weeklyDraftModel(sW,{title:'12월 3주 주간 보고'}));
+rmW.summary=['편집한 보고요약 문장'];
+rmW.sections=rmW.sections.map(x=>x.key==='tasks'?{...x,body:x.body.replace('개발 협의','개발 협의 (편집 반영)')}:x);
+const docs=[{id:'dP',kind:'weekly',period:P,created_at:'2026-12-08T00:00:00Z',snapshot:snap(P,reports,mk(P).m)},
+ {id:'dW0',kind:'weekly',period:W,created_at:'2026-12-21T00:00:00Z',snapshot:{...sW,report_model:{...rmW,summary:['예전 저장본']}}},
+ {id:'dW',kind:'weekly',period:W,created_at:'2026-12-22T00:00:00Z',snapshot:{...sW,report_model:rmW}},
+ {id:'dD',kind:'weekly',period:W,created_at:'2026-12-23T00:00:00Z',snapshot:{...sW,draft:true,report_model:{...rmW,summary:['초안']}}},
+ {id:'dM',kind:'monthly',period:'2026-12',created_at:'2026-12-23T00:00:00Z',snapshot:{}}];
+test('소스: 기간 안 주마다 최신 저장본(초안·월간 제외)',()=>{
+ assert.deepEqual(weeklyDocsInRange(docs,P,'2026-12-20').map(d=>d.id),['dP','dW']);
+ assert.deepEqual(weeklyDocsInRange(docs,W,'2026-12-20').map(d=>d.id),['dW']);
+});
+test('업무: 저장된 주간 리포트 본문을 주요 업무·주요 업무 외 구분 없이 항목별 한 일·할 일로, 편집 내용 반영',()=>{
+ const items=itemsFromSaved([docs[2]]);
+ assert.ok(!items.some(i=>/^완료 업무/.test(i.title)),'주요 보고 내용(재정리)은 항목에서 제외');assert.equal(items.filter(i=>i.title==='이벤트 운영').length,1);assert.ok(!items.some(i=>i.title==='임시저장 업무'),'저장 리포트에 없는 임시저장 보고 제외');
+ const t1=items.find(i=>i.title==='출석체크 기획');assert.ok(t1.done.includes('개발 협의 (편집 반영)'),'저장된 편집 내용 사용');assert.match(t1.meta,/진행 60%/);
+ const ev=items.find(i=>i.title==='이벤트 운영');assert.equal(ev.platform,'닥터빌');assert.ok(ev.done.length&&ev.todo.length);
+ assert.ok(items.some(i=>i.kind==='note'&&/설문 개선/.test(i.title)),'주요 업무 외도 항목으로 포함');
+ // 이전 버전에서 '외 N건'으로 저장된 줄은 쓰지 않고 같은 주 원본 보고에서 전체를 채움
+ const cut={...docs[2],snapshot:{...sW,report_model:{...rmW,sections:rmW.sections.map(x=>x.key==='tasks'?{...x,body:x.body.replace(/(\(1\) 개발 협의 \(편집 반영\))[\s\S]*?(\n할 일)/,'$1\n(2) 외 1건$2')}:x)}}};
+ const t2=itemsFromSaved([cut]).find(i=>i.title==='출석체크 기획');assert.ok(!t2.done.some(x=>/외 \d+건/.test(x)));
+ const old=itemsFromSaved([docs[0]]);assert.ok(old.find(i=>i.title==='출석체크 기획'),'report_model 없는 이전 저장본도 사용');
+ const m=buildSummaryFromSaved({docs:weeklyDocsInRange(docs,P,'2026-12-20'),start:P,end:'2026-12-20',author:'오정인',now:new Date('2026-12-25T00:00:00Z')});
+ assert.deepEqual(m.sections.map(x=>x.part+' '+x.title),['요약 1. 주요 지표','요약 2. 업무 요약','상세 1. 지표 상세','상세 2. 업무 상세','상세 3. 주간 리포트 보고요약·주요 보고 내용']);
+ assert.match(m.summary[0],/저장된 주간업무성과 리포트 2건\(2026\.12\.07, 2026\.12\.14 주간\)/);
+ assert.match(m.sections[4].body,/\[2026\.12\.14 주간\] 12월 3주 주간 보고\n보고요약\n\(1\) 편집한 보고요약 문장/);assert.ok(!m.sections[4].body.includes('예전 저장본'));
+ assert.match(m.sections[1].body,/\[닥터빌\]/);assert.match(m.sections[3].body,/출석체크 기획 \(플랫폼 신규 · 가나다 · 진행 60%/);
+ const kinds=parseReportText(m.sections[3].body).map(l=>l.k);assert.ok(['cat','work','label','item'].every(k=>kinds.includes(k)),'계층 구조 글');
  for(const txt of [m.sections[1].body,m.sections[3].body,m.summary.join('\n'),...summaryMetricTable(m.metrics).rows.flat()])assert.ok(!/외 \d+(건|곳)|…/.test(txt),'외 N건·말줄임으로 줄이지 않음: '+txt);
- assert.equal(m.dateLine,'보고일 : 2026년 12월 25일');assert.match(m.summary[1],/^닥터빌 : 전체 회원 65,934명/);
+ assert.equal(m.metrics.platforms['닥터빌'].growth.value,298,'저장된 리포트 지표를 주별 합산');assert.equal(m.dateLine,'보고일 : 2026년 12월 25일');
+ assert.deepEqual(m.source.documents,['dP','dW']);
+ const one=buildSummaryFromSaved({docs:[docs[2]],start:P,end:'2026-12-20',author:'오정인'});assert.match(one.summary[1],/저장된 주간업무성과 리포트가 없는 주\(2026\.12\.07\)/);
  assert.deepEqual(weeksInRange('2026-12-10','2026-12-27'),['2026-12-07','2026-12-14','2026-12-21']);
 });
 test('출력: 요약/상세 구분, 지표는 표·업무는 글, Word·Excel 블록',()=>{
- const m=finalSummaryModel(buildSummaryModel({reports,members,start:W,end:'2026-12-20',metrics:summaryMetrics([mk(W)]),author:'오정인'}));
+ const m=finalSummaryModel(buildSummaryFromSaved({docs:[docs[2]],start:W,end:'2026-12-20',author:'오정인'}));
  assert.deepEqual(Object.keys(m).sort(),['dateLine','end','kind','metaLine','metrics','sections','source','start','summary','title','v'].sort(),'DB 허용 항목만');
  const html=summaryBody(m);assert.match(html,/Ⅰ\. 요약/);assert.match(html,/Ⅱ\. 상세/);assert.match(html,/class="sr-tbl"/);assert.match(html,/rb-work/);
  const blocks=summaryDocModel(m).blocks;assert.equal(blocks[0].t,'doctitle');assert.ok(blocks.some(b=>b.t==='table'&&b.head.join()==='지표,닥터빌,팜빌'));assert.ok(blocks.some(b=>b.t==='box'));
@@ -45,6 +67,6 @@ test('화면: 좌측 메뉴(관리자) · 달력 기간 선택 · 초안 → 편
  const app=await readFile(new URL('../app.js',import.meta.url),'utf8'),portal=await readFile(new URL('../portal.mjs',import.meta.url),'utf8'),build=await readFile(new URL('../build.mjs',import.meta.url),'utf8');
  assert.match(portal,/\['weekly-summary','주간업무요약 리포트'\]/);assert.match(portal,/adminOnlyMenus=\['report-brief','weekly-summary'\]/);
  assert.match(app,/'weekly-summary':summaryPage/);assert.match(app,/function sumCalendarHTML\(month,start,end\)/);assert.match(app,/data-day="/);assert.match(app,/id="sum-go"/);
- assert.match(app,/client\.rpc\('save_summary_report',\{document_id:ed\.docId\|\|null,document_period:period,summary:model\}\)/);assert.match(app,/id="sd-toggle"/);
+ assert.match(app,/client\.rpc\('save_summary_report',\{document_id:ed\.docId\|\|null,document_period:period,summary:model\}\)/);assert.match(app,/id="sd-toggle"/);assert.match(app,/weeklyDocsInRange\(documents,start,end\)/);assert.match(app,/buildSummaryFromSaved\(\{docs,/);
  assert.match(portal,/if\(kind==='summary'\)return summaryBody\(s\)/);assert.ok(build.includes("'summary-report.mjs'"));
 });
