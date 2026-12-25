@@ -121,7 +121,7 @@ const shortMeta=m=>{const p=String(m||'').split('·').map(x=>x.trim()).filter(Bo
 const metaOf=(i,full)=>i.kind==='task'?(full?i.meta:shortMeta(i.meta)):[i.meta,sameAs(i,i.done)?'한 일':'',sameAs(i,i.todo)?'할 일':''].filter(Boolean).join(' · ');
 // 업무 요약: [플랫폼] → 1) 항목 (담당·진척) → - 한 일: … / - 할 일: …
 export function workSummaryText(items){if(!items.length)return '저장된 주간업무성과 리포트에 업무 내용이 없음';const L=[];
- for(const p of platformsOf(items)){if(L.length)L.push('');L.push('['+p+']');items.filter(i=>i.platform===p).forEach((i,n)=>{const mt=metaOf(i,false);L.push((n+1)+') '+i.title+(mt?' ('+mt+')':''));const d=restOf(i,i.done).filter(x=>!x.startsWith('- ')),t=restOf(i,i.todo).filter(x=>!x.startsWith('- '));if(d.length)L.push('- 한 일: '+d.join(', '));if(t.length)L.push('- 할 일: '+t.join(', '));});}
+ for(const p of platformsOf(items)){if(L.length)L.push('');L.push('['+p+']');items.filter(i=>i.platform===p).forEach((i,n)=>{const mt=metaOf(i,false);L.push((n+1)+') '+i.title+(mt?' ('+mt+')':''));for(const x of i.notes||[])L.push('※ '+x);const d=restOf(i,i.done).filter(x=>!x.startsWith('- ')),t=restOf(i,i.todo).filter(x=>!x.startsWith('- '));if(d.length)L.push('- 한 일: '+d.join(', '));if(t.length)L.push('- 할 일: '+t.join(', '));});}
  return L.join('\n');}
 // 업무 상세: [플랫폼] → 1) 항목 (분야·담당·진척·기간) → ※ 사유 → 한 일 (1)… → 할 일 (1)…
 export function workDetailText(items){if(!items.length)return '저장된 주간업무성과 리포트에 업무 내용이 없음';const L=[];
@@ -132,14 +132,14 @@ function summaryLines(items,M,docs,start,end){const L=[],weeks=weeksInRange(star
  if(miss.length)L.push('저장된 주간업무성과 리포트가 없는 주('+miss.map(dot).join(', ')+')는 포함되지 않음');
  for(const p of PLATFORMS){const x=M?.platforms?.[p];if(!x)continue;const parts=[x.total.value!==null?'전체 회원 '+fmt(x.total.value,'명'):'',x.growth.value!==null?'증가 '+fmt(x.growth.value,'명'):'',x.active.value!==null?'활동 '+fmt(x.active.value,'명'):'',x.earn.value!==null?'포인트 적립 '+fmt(x.earn.value,'P'):'',x.use.value!==null?'사용 '+fmt(x.use.value,'P'):''].filter(Boolean);if(parts.length)L.push(p+' : '+parts.join(', '));}
  if(done.length)L.push('완료 업무('+done.length+'건)는 '+done.map(i=>i.title).join(', ')+'임');
- if(moved.length)L.push('진척·일정 변동 등 사유가 있는 업무 '+moved.length+'건은 상세에 기재함');
+ if(moved.length)L.push('진척·일정 변동 등 사유가 있는 업무 '+moved.length+'건은 업무 요약에 사유를 함께 기재함');
  return L;}
 // 상세 3: 주간 리포트별 보고요약·주요 보고 내용(저장된 내용 그대로)
 function weeklySummaryText(docs){return docs.map(d=>{const m=savedModelOf(d),sum=(m.summary||[]).filter(x=>String(x).trim()),hl=String((m.sections||[]).find(x=>x.key==='highlights')?.body||'').trim();return ['['+dot(d.period)+' 주간] '+(m.title||'주간 업무성과 보고'),'보고요약',...(sum.length?sum.map((x,i)=>'('+(i+1)+') '+x):['(1) 보고요약 없음']),...(hl?['주요 보고 내용',hl]:[])].join('\n');}).join('\n\n')||'저장된 주간업무성과 리포트 없음';}
 export function buildSummaryFromSaved({docs=[],start,end,author='',title,now=new Date()}){
  const items=itemsFromSaved(docs),M=summaryMetrics(docs.filter(d=>d.snapshot?.metrics).map(d=>({week:d.period,m:d.snapshot.metrics})),{saved:true}),k=new Date(now.getTime()+9*3600e3);
  return {v:1,kind:'summary',start,end,title:String(title||'').trim()||'주간업무요약 리포트 ('+periodText(start,end)+')',dateLine:'보고일 : '+k.getUTCFullYear()+'년 '+(k.getUTCMonth()+1)+'월 '+k.getUTCDate()+'일',metaLine:'보고기간 : '+periodText(start,end)+' · 작성 : '+author+' · 기반 주간업무성과 리포트 '+docs.length+'건',summary:summaryLines(items,M,docs,start,end),metrics:M,
-  sections:[{key:'sum-metrics',part:'요약',title:'1. 주요 지표',body:''},{key:'sum-work',part:'요약',title:'2. 업무 요약',body:workSummaryText(items)},{key:'det-metrics',part:'상세',title:'1. 지표 상세',body:''},{key:'det-work',part:'상세',title:'2. 업무 상세',body:workDetailText(items)},{key:'det-weekly',part:'상세',title:'3. 주간 리포트 보고요약·주요 보고 내용',body:weeklySummaryText(docs)}],
+  sections:[{key:'det-weekly',part:'요약',title:'1. 주간 리포트 보고요약·주요 보고 내용',body:weeklySummaryText(docs)},{key:'sum-metrics',part:'요약',title:'2. 주요 지표',body:''},{key:'sum-work',part:'상세',title:'1. 업무 요약',body:workSummaryText(items)},{key:'det-metrics',part:'상세',title:'2. 지표 상세',body:''}],
   source:{documents:docs.map(d=>d.id),weeks:weeksInRange(start,end)}};}
 // 저장용으로 길이를 제한합니다(DB 함수도 같은 한도를 확인)
 export function finalSummaryModel(m){const t=(v,n)=>String(v??'').slice(0,n);return {v:1,kind:'summary',start:m.start,end:m.end,title:t(m.title,200),dateLine:t(m.dateLine,200),metaLine:t(m.metaLine,300),summary:(m.summary||[]).map(x=>t(x,1000)).filter(x=>x.trim()).slice(0,20),metrics:m.metrics||null,sections:(m.sections||[]).slice(0,12).map(x=>({key:t(x.key,20),part:x.part==='상세'?'상세':'요약',title:t(x.title,200),body:t(x.body,40000)})),source:{documents:(m.source?.documents||[]).slice(0,20),weeks:(m.source?.weeks||[]).slice(0,10)}};}
