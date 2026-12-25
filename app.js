@@ -15,7 +15,7 @@ import {emptyMetrics,loadSeminarMetrics,metricTitles,numberValue} from './metric
 import {navigationHTML,subTabsHTML,kpiMenus,menus,shiftDay,calendar,latestDocuments,monthlySnapshot,documentBody,exportDocument} from './portal.mjs?v=20261118-ia';
 import {escapeHTML as e,monday,monthReports,summarize,csv,validateItems,canEditReport,latestTeamReports,filterTeamTasks,otpErrorMessage} from './core.mjs?v=20261118-ia';
 import {weeklySnapshot,weeklyBody,weeklyFile,weeklyTaskRows,serviceOf,serviceOrder,taskComparisons,reasonNeeds,previousReport} from './weekly.mjs?v=20261118-ia';
-import {buildSummaryModel,summaryMetrics,finalSummaryModel,summaryBody,weeksInRange,periodText,selectReports} from './summary-report.mjs?v=20261118-ia';
+import {buildSummaryFromSaved,finalSummaryModel,summaryBody,weeksInRange,periodText,weeklyDocsInRange} from './summary-report.mjs?v=20261118-ia';
 import {weeklyDraftModel,finalReportModel} from './weekly-draft.mjs?v=20261118-ia';
 import {editorState,monthlyEditorHTML,readMonthlyEditor,editTableRows,stateToEdits} from './monthly-report.mjs?v=20261118-ia';
 const $=s=>document.querySelector(s), root=$('#app');
@@ -277,9 +277,9 @@ function sumCalendarHTML(month,start,end){const first=new Date(month+'-01T12:00:
  return '<div class="sum-cal"><div class="sum-cal-h"><button type="button" class="iconbtn" data-cal="-1" aria-label="이전 달">‹</button><b>'+e(month.replace('-','년 '))+'월</b><button type="button" class="iconbtn" data-cal="1" aria-label="다음 달">›</button></div><div class="sum-cal-w">'+['월','화','수','목','금','토','일'].map(x=>'<span>'+x+'</span>').join('')+'</div><div class="sum-cal-g">'+cells.join('')+'</div></div>';}
 function modalSummaryRange(){const thisMon=monday(today);let start=thisMon,end=shiftDay(thisMon,6),month=start.slice(0,7),touched=false,busyGen=false;
  const back=document.createElement('div');back.className='pv-modal-back';document.body.appendChild(back);
- const info=()=>{if(!start||!end)return '종료일을 눌러 기간을 완성해주세요.';const sel=selectReports(reports,start,end),people=new Set(sel.map(r=>r.user_id)).size;return '선택 기간 : '+periodText(start,end)+' ('+(Math.round((new Date(end)-new Date(start))/864e5)+1)+'일) · 제출된 주간업무성과 '+sel.length+'건 / 팀원 '+people+'명 (해당 주 월요일 기준)';};
+ const info=()=>{if(!start||!end)return '종료일을 눌러 기간을 완성해주세요.';const weeks=weeksInRange(start,end),sel=weeklyDocsInRange(documents,start,end),miss=weeks.filter(w=>!sel.some(d=>d.period===w));return '선택 기간 : '+periodText(start,end)+' ('+(Math.round((new Date(end)-new Date(start))/864e5)+1)+'일) · 저장된 주간업무성과 리포트 '+sel.length+'/'+weeks.length+'주'+(miss.length?' (없는 주: '+miss.map(w=>w.slice(5).replace('-','.')).join(', ')+')':'')+' · 주별 최신 저장본 사용';};
  const draw=()=>{back.innerHTML='<form class="pv-modal" id="sum-nr" role="dialog" aria-modal="true" aria-label="요약 리포트 생성"><div class="mh"><h2>요약 리포트 생성</h2></div><div class="mb">'
-  +'<p class="muted pv-note">팀원이 작성한 주간업무성과를 주요 업무·주요 업무 외 구분 없이 항목별로 묶어 한 일·할 일로 요약합니다. 지표는 대시보드 DB에서 닥터빌·팜빌별로 가져옵니다.</p>'
+  +'<p class="muted pv-note">리포트 저장소에 저장된 주간업무성과 리포트(주별 최신 저장본)를 기반으로, 주요 업무·주요 업무 외 구분 없이 항목별 한 일·할 일로 요약합니다. 지표도 저장된 리포트의 지표를 닥터빌·팜빌별로 사용합니다.</p>'
   +'<div class="field"><label for="sum-title">보고서 제목</label><input class="input" id="sum-title" maxlength="200" value="'+e(touched?($('#sum-title')?.value||''):(start&&end?'주간업무요약 리포트 ('+periodText(start,end)+')':'주간업무요약 리포트'))+'"></div>'
   +'<div class="field"><label>기간 <span class="muted">(달력에서 시작일 → 종료일 순으로 선택)</span></label><div class="seg" role="group"><button type="button" data-q="0">이번 주</button><button type="button" data-q="-7">지난 주</button></div></div>'
   +sumCalendarHTML(month,start,end)+'<p class="pv-info" id="sum-info">'+e(info())+'</p><p class="error" id="sum-err"></p></div>'
@@ -292,17 +292,14 @@ function modalSummaryRange(){const thisMon=monday(today);let start=thisMon,end=s
   back.querySelector('[data-close]').onclick=()=>{if(!busyGen)close();};back.onclick=ev=>{if(ev.target===back&&!busyGen)close();};
   back.querySelector('#sum-nr').onsubmit=ev=>{ev.preventDefault();if(busyGen)return;const err=back.querySelector('#sum-err'),title=back.querySelector('#sum-title').value.trim();
    if(!start||!end){err.textContent='달력에서 종료일까지 선택해주세요.';return;}if((new Date(end)-new Date(start))/864e5>34){err.textContent='기간은 최대 35일까지 선택할 수 있습니다.';return;}
-   if(!selectReports(reports,start,end).length){err.textContent='선택 기간에 제출된 주간업무성과가 없습니다.';return;}
+   if(!weeklyDocsInRange(documents,start,end).length){err.textContent='선택 기간에 저장된 주간업무성과 리포트가 없습니다. 주간업무성과 리포트를 먼저 저장해주세요.';return;}
    busyGen=true;draw();makeSummaryDraft(start,end,title).then(m=>{close();summaryEdit={docId:null,model:m,preview:true};storeSumDraft();render();window.scrollTo(0,0);toast('초안을 만들었습니다. 내용을 확인·수정한 뒤 [저장]을 누르세요.');}).catch(e2=>{busyGen=false;draw();back.querySelector('#sum-err').textContent=e2.message;});};};
  const keepTitle=()=>{if(touched){const v=back.querySelector('#sum-title')?.value;back._title=v;}};
  draw();
 }
-// 지표: 선택 기간의 각 주(월요일)를 대시보드 DB에서 읽어 합칩니다. 실패해도 업무 요약은 만듭니다.
-async function makeSummaryDraft(start,end,title){if(!demo&&!storageError)await load();let list=[],note='';
- if(demo)note='데모 모드에서는 대시보드 DB 지표를 조회하지 않습니다.';
- else{try{if(!await dashboardSession())throw Error('대시보드 DB 조회 권한(super·admin·dv)이 없는 계정입니다.');for(const w of weeksInRange(start,end))list.push({week:w,m:await loadDatabaseMetrics(w)});}catch(err){note='지표 조회 실패: '+err.message;list=[];}}
- const M=summaryMetrics(list);if(note)M.notes=[note];
- return buildSummaryModel({reports,allReports:reports,members,start,end,metrics:M,author:me?.name||'',title});}
+// 저장된 주간업무성과 리포트(주별 최신 저장본)의 본문·지표·보고요약으로 초안을 만듭니다.
+async function makeSummaryDraft(start,end,title){if(!demo&&!storageError)await load();const docs=weeklyDocsInRange(documents,start,end);if(!docs.length)throw Error('선택 기간에 저장된 주간업무성과 리포트가 없습니다.');
+ return buildSummaryFromSaved({docs,start,end,author:me?.name||'',title});}
 function sumEditorHTML(){const ed=summaryEdit,m=ed.model,isNew=!ed.docId,ta=(id,val,rows)=>'<textarea class="input re-ta" id="'+id+'" rows="'+rows+'">'+e(val||'')+'</textarea>';
  const head='<div class="vhead"><h1>'+(isNew?'요약 리포트 초안':'요약 리포트 수정')+'</h1><span class="sub">'+e(periodText(m.start,m.end))+'</span><span class="sp"></span>'+(isNew?'<button type="button" class="btn sm" id="sd-regen">초안 다시 만들기</button>':'')+'<button type="button" class="btn sm" id="sd-toggle">'+(ed.preview?'편집으로':'미리보기')+'</button><button type="button" class="btn" id="sd-cancel">취소</button><button type="button" class="btn primary" id="sd-save">저장</button></div>';
  if(ed.preview)return head+'<div class="rpaper"><div class="rdoc">'+summaryBody(m)+'</div></div>';
