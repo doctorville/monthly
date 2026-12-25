@@ -11,7 +11,8 @@ import {textBlocks} from './weekly-model.mjs?v=20261118-ia';
 
 export const PLATFORMS=['닥터빌','팜빌'];
 const dot=d=>String(d||'').replaceAll('-','.');
-const clip=(v,n)=>{const t=String(v??'').replace(/\s+/g,' ').trim();return t.length>n?t.slice(0,n-1)+'…':t;};
+// 공백만 정리하고 내용은 자르지 않습니다('…'·'외 N건'으로 줄이지 않음)
+const clip=v=>String(v??'').replace(/\s+/g,' ').trim();
 const num=v=>{if(v===null||v===undefined||v==='')return null;const n=Number(String(v).replace(/[^\d.\-]/g,''));return Number.isFinite(n)&&/\d/.test(String(v))?n:null;};
 const fmt=(v,unit='')=>v===null||v===undefined?'자료 없음':Math.round(v*10)/10===Math.round(v)?Math.round(v).toLocaleString('ko-KR')+unit:(Math.round(v*10)/10).toLocaleString('ko-KR')+unit;
 // 선택 기간에 걸친 주(월요일) 목록
@@ -53,7 +54,7 @@ const seminarCell=s=>s.plan===null&&s.done===null&&s.signup===null?'자료 없�
 // 요약 표: 지표 | 닥터빌 | 팜빌
 export function summaryMetricTable(M){const P=M?.platforms||{},single=!!M?.single,rows=[];
  for(const k of ['total','growth','active','earn'])rows.push([metricLabel(k,single),...PLATFORMS.map(p=>P[p]?cellOf(P[p][k],unitOf(k)):'자료 없음')]);
- rows.push(['포인트 사용(사용처)',...PLATFORMS.map(p=>{const x=P[p];if(!x)return '자료 없음';const by=x.useBy.slice(0,4).map(u=>u.name+' '+fmt(u.amount,'P'));return cellOf(x.use,'P')+(by.length?'\n'+by.join(' · ')+(x.useBy.length>4?' 외 '+(x.useBy.length-4)+'곳':''):'');})]);
+ rows.push(['포인트 사용(사용처)',...PLATFORMS.map(p=>{const x=P[p];if(!x)return '자료 없음';const by=x.useBy.map(u=>u.name+' '+fmt(u.amount,'P'));return cellOf(x.use,'P')+(by.length?'\n'+by.join(' · '):'');})]);
  rows.push(['비학술 세미나 현황',...PLATFORMS.map(p=>P[p]?seminarCell(P[p].seminar):'자료 없음')]);
  return {head:['지표',...PLATFORMS],rows,widths:[22,39,39]};}
 // 상세 표: 플랫폼별 지표 · 포인트 사용처 · 세미나 완료 강의
@@ -99,7 +100,7 @@ const restOf=(i,list)=>i.kind==='note'?list.filter(x=>x!==i.title):list;
 const metaOf=(i,full)=>i.kind==='task'?[full&&i.project?i.project:'',i.owner,i.state+' '+i.progress+'%',full?(i.start?dot(i.start)+' ~ ':'')+(i.target?dot(i.target):'목표 미정'):(i.target?'목표 '+dot(i.target):'')].filter(Boolean).join(' · '):[i.owner,sameAs(i,i.done)?'한 일':'',sameAs(i,i.todo)?'할 일':''].filter(Boolean).join(' · ');
 // 업무 요약: [플랫폼] → 1) 항목 (담당·진척) → - 한 일: … / - 할 일: …
 export function workSummaryText(items){if(!items.length)return '선택한 기간에 제출된 업무 기록이 없음';const L=[];
- for(const p of platformsOf(items)){if(L.length)L.push('');L.push('['+p+']');items.filter(i=>i.platform===p).forEach((i,n)=>{L.push((n+1)+') '+i.title+' ('+metaOf(i,false)+')');const d=restOf(i,i.done),t=restOf(i,i.todo);if(d.length)L.push('- 한 일: '+clip(d.slice(0,2).join(', '),160)+(d.length>2?' 외 '+(d.length-2)+'건':''));if(t.length)L.push('- 할 일: '+clip(t.slice(0,2).join(', '),160)+(t.length>2?' 외 '+(t.length-2)+'건':''));});}
+ for(const p of platformsOf(items)){if(L.length)L.push('');L.push('['+p+']');items.filter(i=>i.platform===p).forEach((i,n)=>{L.push((n+1)+') '+i.title+' ('+metaOf(i,false)+')');const d=restOf(i,i.done),t=restOf(i,i.todo);if(d.length)L.push('- 한 일: '+d.join(', '));if(t.length)L.push('- 할 일: '+t.join(', '));});}
  return L.join('\n');}
 // 업무 상세: [플랫폼] → 1) 항목 (분야·담당·진척·기간) → ※ 사유 → 한 일 (1)… → 할 일 (1)…
 export function workDetailText(items){if(!items.length)return '선택한 기간에 제출된 업무 기록이 없음';const L=[];
@@ -108,7 +109,7 @@ export function workDetailText(items){if(!items.length)return '선택한 기간�
 function summaryLines(items,M,sel,members,start,end){const L=[],people=new Set(sel.map(r=>r.user_id)).size,tasks=items.filter(i=>i.kind==='task'),done=tasks.filter(i=>i.state==='완료'||i.progress>=100),moved=items.filter(i=>(i.notes||[]).length);
  L.push('보고 기간('+periodText(start,end)+') 팀원 '+people+'명'+(members.length?'/'+members.length+'명':'')+'의 주간업무성과 '+sel.length+'건을 취합해 업무 '+items.length+'개 항목으로 정리함');
  for(const p of PLATFORMS){const x=M?.platforms?.[p];if(!x)continue;const parts=[x.total.value!==null?'전체 회원 '+fmt(x.total.value,'명'):'',x.growth.value!==null?'증가 '+fmt(x.growth.value,'명'):'',x.active.value!==null?'활동 '+fmt(x.active.value,'명'):'',x.earn.value!==null?'포인트 적립 '+fmt(x.earn.value,'P'):'',x.use.value!==null?'사용 '+fmt(x.use.value,'P'):''].filter(Boolean);if(parts.length)L.push(p+' : '+parts.join(', '));}
- if(done.length)L.push('완료 업무는 '+done.slice(0,3).map(i=>i.title).join(', ')+(done.length>3?' 외 '+(done.length-3)+'건':'')+'임');
+ if(done.length)L.push('완료 업무('+done.length+'건)는 '+done.map(i=>i.title).join(', ')+'임');
  if(moved.length)L.push('진척 정체·감소 또는 목표일정 변경 '+moved.length+'건은 사유를 상세에 기재함');
  return L;}
 export function buildSummaryModel({reports,allReports,members=[],start,end,metrics,author='',title,now=new Date()}){
