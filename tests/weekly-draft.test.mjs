@@ -14,6 +14,7 @@ test('주요 업무는 플랫폼별로, 그 안에서 신규·운영·AX로 나�
  const t=tasksText(fx()),L=t.split('\n');
  assert.ok(L.indexOf('[닥터빌]')<L.indexOf('[팜빌]'));const dv=L.slice(L.indexOf('[닥터빌]'),L.indexOf('[팜빌]')).filter(l=>/^\d+\. /.test(l));assert.deepEqual(dv,['1. 신규 (1건)','2. 운영 (1건)','3. AX (1건)']);
  assert.match(t,/1\) 출석체크 기획 \(플랫폼 신규 · 가나다 · 진행 60% · 2026\.12\.07 ~ 2026\.12\.20\)\n※ 진척 정체 · 전주\(2026-11-30\)와 같은 60% — 사유: 회신 지연\n한 일\n\(1\) 문항 검토\n\(2\) 개발 협의\n할 일\n\(1\) 개발 착수/);
+ assert.ok(!/외 \d+건|…/.test(t),'주요 업무에 외 N건·말줄임 없음');
  const kinds=parseReportText(t).map(l=>l.k);assert.ok(kinds.includes('cat')&&kinds.includes('goal')&&kinds.includes('work')&&kinds.includes('label')&&kinds.includes('item')&&kinds.includes('note'));
 });
 test('주요 업무 외는 항목별로 요약해 한 일·할 일로 정리한다(GPT 주제별 요약 우선)',()=>{

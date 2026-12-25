@@ -11,10 +11,10 @@ test('금주 주요 업무: 업무 분야 안에서 서비스별(닥터빌→팜
  assert.ok(at('닥터빌 세미나')<at('report-service">팜빌')&&at('뉴스레터')<at('report-service">팜빌')&&at('팜빌 세미나')>at('report-service">팜빌'));
  assert.ok(!/<th>서비스<\/th>/.test(sec),'서비스는 소제목으로 표시');
 });
-test('규칙 기반 요약: 글머리표·빈 줄·없음·중복 제거, 핵심 줄만, 길면 자르고 외 N건',()=>{
+test('규칙 기반 정리: 글머리표·빈 줄·없음·중복만 제거하고 모든 줄을 그대로(외 N건·말줄임 없음)',()=>{
  assert.equal(briefText('• 연자 섭외 완료\n• 홍보 배너 제작\n\n없음'),'연자 섭외 완료\n홍보 배너 제작');
- assert.equal(briefText('a\nb\nc\nd\ne\na'),'a\nb\nc\n외 2건');
- assert.equal(briefText('가'.repeat(100),{chars:10}),'가'.repeat(9)+'…');
+ assert.equal(briefText('a\nb\nc\nd\ne\na'),'a\nb\nc\nd\ne');
+ assert.equal(briefText('가'.repeat(100)),'가'.repeat(100),'긴 줄도 자르지 않음');
  assert.equal(briefText(''),'');assert.equal(briefText('1) 첫째\n2. 둘째'),'첫째\n둘째');
  const html=weeklyBody(snap());assert.match(html,/<td class="detail">연자 섭외 완료\n홍보 배너 제작<\/td><td class="detail">사전 신청 오픈<\/td>/);
  assert.match(html,/\[주요 성과\] 발송 1회/);assert.match(html,/원문에서 핵심 줄만 간추린 요약/);

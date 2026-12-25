@@ -10,7 +10,8 @@ export const workClass=project=>{const v=String(project||'');return /AX/i.test(v
 const platformRank=v=>{const n=serviceOrder.indexOf(v);return v==='서비스 미지정'?99:n<0?50:n;};
 export const platformsOf=rows=>[...new Set(rows.map(serviceOf))].sort((a,b)=>platformRank(a)-platformRank(b)||a.localeCompare(b,'ko'));
 const dot=d=>String(d||'').replaceAll('-','.');
-const clip=(v,n)=>{const t=String(v??'').replace(/\s+/g,' ').trim();return t.length>n?t.slice(0,n-1)+'…':t;};
+// 공백만 정리하고 내용은 자르지 않습니다('…'·'외 N건'으로 줄이지 않음)
+const clip=v=>String(v??'').replace(/\s+/g,' ').trim();
 // 요약 글을 (1) 항목 줄로
 const itemsOf=text=>String(text||'').split('\n').map(x=>x.replace(/^\s*(?:[-•·]|\(\d+\)|\d+[.)])\s*/,'').trim()).filter(x=>x&&x!=='없음');
 const numbered=list=>list.map((x,i)=>'('+(i+1)+') '+x);
@@ -53,7 +54,7 @@ function summaryLines(s){const ov=weeklyOverview(s);if(ov.status==='ready'&&ov.r
  const st=weeklyStats(s),rows=weeklyTaskRows(s),flags=rows.flatMap(i=>taskFlags(s,i)),L=[];
  L.push('보고 기간('+dot(s.week)+' ~ '+dot(dayShift(s.week,6))+') 보고 인원 '+st.people+'명'+(st.members?'/'+st.members+'명':'')+', 주요 업무 '+st.items+'건(완료 '+st.done+', 진행 '+st.doing+', 보류 '+st.hold+')임');
  const byP=platformsOf(rows).map(p=>p+' '+rows.filter(i=>serviceOf(i)===p).length+'건');if(byP.length>1)L.push('플랫폼별 주요 업무는 '+byP.join(', ')+'임');
- const done=rows.filter(i=>i.state==='완료'||Number(i.progress)>=100);if(done.length)L.push('완료 업무는 '+done.slice(0,3).map(i=>i.title).join(', ')+(done.length>3?' 외 '+(done.length-3)+'건':'')+'임');
+ const done=rows.filter(i=>i.state==='완료'||Number(i.progress)>=100);if(done.length)L.push('완료 업무('+done.length+'건)는 '+done.map(i=>i.title).join(', ')+'임');
  const stall=flags.filter(f=>f.kind==='stall').length,date=flags.filter(f=>f.kind==='date').length;if(stall||date)L.push('진척 정체·감소 '+stall+'건, 목표일정 변경 '+date+'건은 사유를 함께 기재함');
  return L;}
 export function weeklyDraftModel(s,{now=new Date(),title}={}){
