@@ -60,11 +60,11 @@ export const serviceOrder=['닥터빌','팜빌','배터빌','공통'];
 export const serviceOf=i=>String(i.service||'').trim()||'서비스 미지정';
 const serviceRank=v=>{const n=serviceOrder.indexOf(v);return v==='서비스 미지정'?99:n<0?50:n;};
 export function weeklyTaskRows(s){const person=id=>s.members.find(m=>m.id===id)||{name:'알 수 없는 팀원',team:''};return s.reports.flatMap(r=>(r.items||[]).map((i,n)=>({...i,key:String(r.id)+'#'+n,owner:r.user_id,ownerName:person(r.user_id).name,start:i.start_date||r.week_start}))).filter(i=>!metaOf(s,i.key)?.excluded).sort((a,b)=>String(a.project||'').localeCompare(String(b.project||''),'ko')||serviceRank(serviceOf(a))-serviceRank(serviceOf(b))||serviceOf(a).localeCompare(serviceOf(b),'ko')||a.ownerName.localeCompare(b.ownerName,'ko'));}
-// 규칙 기반 요약: 글머리표·빈 줄·'없음'·중복을 빼고 앞의 핵심 줄만(줄당 길이 제한), 나머지는 '외 N건'
-export function briefText(text,{lines=3,chars=90}={}){
+// 규칙 기반 정리: 글머리표·빈 줄·'없음'·중복만 빼고 모든 줄을 그대로 보여줍니다('외 N건'·말줄임으로 줄이지 않음)
+export function briefText(text,{lines=Infinity,chars=Infinity}={}){
  const seen=new Set(),list=String(text||'').split(/\r?\n/).map(l=>l.replace(/^\s*(?:[•●○▪▫◦∙·‣⁃]+\s*|[-*]\s+|\d+[.)]\s+)/u,'').replace(/\s+/g,' ').trim()).filter(l=>l&&!/^(없음|해당 ?없음|-)$/u.test(l)&&!seen.has(l)&&seen.add(l));
  const cut=l=>l.length>chars?l.slice(0,chars-1).trimEnd()+'…':l;
- return list.slice(0,lines).map(cut).join('\n')+(list.length>lines?'\n외 '+(list.length-lines)+'건':'');
+ return list.slice(0,lines).map(cut).join('\n');
 }
 // 주요 보고 내용: 생성 전에 고른 업무(s.highlights = 업무 키 목록)를 서비스 순서(닥터빌 → 팜빌 → …)로
 export function highlightRows(s){const keys=new Set(Array.isArray(s.highlights)?s.highlights:[]);return weeklyTaskRows(s).filter(r=>keys.has(r.key)).sort((a,b)=>serviceRank(serviceOf(a))-serviceRank(serviceOf(b))||serviceOf(a).localeCompare(serviceOf(b),'ko')||String(a.project||'').localeCompare(String(b.project||''),'ko')||a.ownerName.localeCompare(b.ownerName,'ko'));}
